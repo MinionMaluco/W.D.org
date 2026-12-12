@@ -302,14 +302,7 @@
 
         /* HUD sutil do Ato Atual */
         #act-hud {
-            position: fixed;
-            bottom: 14px;
-            left: 16px;
-            font-size: 10px;
-            color: rgba(255, 255, 255, 0.55);
-            z-index: 4;
-            pointer-events: none;
-            text-shadow: 2px 2px #000;
+            display: none;
         }
 
         /* Controles virtuais para dispositivos touch (mobile/tablet) */
@@ -363,7 +356,7 @@
     <canvas id="game-canvas"></canvas>
     <div id="crt-overlay"></div>
     <div id="crosshair"></div>
-    <div id="act-hud">ATO I - LABORATÓRIO DE HOTLAND</div>
+    <div id="act-hud"></div>
 
     <!-- Aviso de Interação -->
     <div id="interact-prompt">Pressione [E] para interagir</div>
@@ -1209,6 +1202,7 @@ class GasterCoreGame {
         this.fallTimer = 0;
         this.shakeIntensity = 0;
         this.friskApproachStarted = false;
+        this.redPhoneAnswered = false;
         this.endingTriggered = false;
 
         // Colisões (caixas AABB [minX, maxX, minZ, maxZ]) e áreas caminháveis
@@ -1283,11 +1277,60 @@ class GasterCoreGame {
         px(20, 27, 8, 2, K);
 
         this.gasterCanvas = c;
+
+        // Retrato pixelado de interrogação para a pessoa misteriosa
+        const q = PixelTextureFactory.createCanvas(48, 48);
+        const qCtx = q.ctx;
+        const qPx = (x, y, w, h, col) => {
+            qCtx.fillStyle = col;
+            qCtx.fillRect(x, y, w, h);
+        };
+        qPx(0, 0, 48, 48, K);
+        qPx(16, 10, 16, 4, W);
+        qPx(14, 14, 4, 6, W);
+        qPx(30, 14, 4, 7, W);
+        qPx(24, 21, 6, 4, W);
+        qPx(22, 25, 4, 5, W);
+        qPx(22, 34, 4, 4, W);
+        this.mysteryPortraitCanvas = q.c;
+
+        // Retrato pixelado original do Gaster apenas para a parte do telefone
+        const g = PixelTextureFactory.createCanvas(48, 48);
+        const gCtx = g.ctx;
+        const gPx = (x, y, w, h, col) => {
+            gCtx.fillStyle = col;
+            gCtx.fillRect(x, y, w, h);
+        };
+        gPx(0, 0, 48, 48, K);
+        // Cabeça branca clássica com fendas e sorriso característicos
+        gPx(16, 5, 16, 2, W);
+        gPx(13, 7, 22, 3, W);
+        gPx(11, 10, 26, 15, W);
+        gPx(13, 25, 22, 4, W);
+        gPx(16, 29, 16, 3, W);
+        // Fenda/olho esquerdo e olho direito com trilha vertical
+        gPx(15, 13, 6, 8, K);
+        gPx(17, 11, 3, 4, W);
+        gPx(19, 17, 3, 2, W);
+        gPx(26, 12, 6, 9, K);
+        gPx(29, 19, 2, 7, K);
+        // Sorriso característico
+        gPx(16, 23, 3, 2, K);
+        gPx(19, 25, 10, 2, K);
+        gPx(29, 23, 3, 2, K);
+        // Corpo/casaco preto com abertura central branca e mãos
+        gPx(12, 32, 24, 15, K);
+        gPx(21, 32, 6, 10, W);
+        gPx(14, 38, 6, 6, W);
+        gPx(16, 38, 2, 2, K);
+        gPx(28, 39, 6, 6, W);
+        gPx(30, 40, 2, 2, K);
+        this.phoneGasterPortraitCanvas = g.c;
     }
 
     /**
-     * Constrói a geometria 3D conectada do Ato 1 (Laboratório + Passarela Hotland)
-     * e Ato 2 (Entrada e Corredor Central do CORE com o Poço do Reator).
+     * Constrói a geometria 3D conectada do Laboratório, Passarela de Hotland
+     * e Interior do CORE com o Poço do Reator.
      */
     buildWorld() {
         // Limpa cena
@@ -1902,7 +1945,7 @@ class GasterCoreGame {
         });
 
         // ====================================================================
-        // ATO 2: INTERIOR DO CORE E O POÇO DO REATOR (X: 34 até 58)
+        // INTERIOR DO CORE E O POÇO DO REATOR (X: 34 até 58)
         // ====================================================================
         const coreFloorTex = PixelTextureFactory.createCoreFloorTexture(12, 2);
         const coreCorridorFloor = new THREE.Mesh(
@@ -2237,7 +2280,7 @@ class GasterCoreGame {
     }
 
     /**
-     * Constrói o Ato 3: A Sala em "T" (Room_water_redacted / Mystery Man Room)
+     * Constrói a Sala em "T" (Room_water_redacted / Mystery Man Room)
      * Completamente preta ao redor, chão totalmente branco brilhante em formato de "T"
      * com a haste vertical inferior um pouco mais curta.
      */
@@ -2284,10 +2327,175 @@ class GasterCoreGame {
 
         this.currentAct = 'ACT3_TROOM';
         this.friskApproachStarted = true;
-        document.getElementById('act-hud').textContent = '??? - SALA [REDACTED]';
+        document.getElementById('act-hud').textContent = '';
 
         // Silêncio opressor (desliga qualquer zumbido do CORE)
         this.audio.setAmbientLevel(0.0, 1.0);
+    }
+
+    /**
+     * Exibe uma tela preta antes de entrar na sala do telefone vermelho
+     */
+    enterActFinalRedPhoneRoomWithBlackout() {
+        if (this.currentAct === 'TRANSITION_PHONE_ROOM' || this.currentAct === 'ACT_FINAL_PHONE') return;
+        this.currentAct = 'TRANSITION_PHONE_ROOM';
+        this.friskApproachStarted = false;
+        document.getElementById('interact-prompt').style.display = 'none';
+
+        const blackout = document.getElementById('blackout-screen');
+        blackout.style.display = 'flex';
+        this.audio.setAmbientLevel(0.0, 1.0);
+        this.audio.playMelancholicCryEnding();
+
+        setTimeout(() => {
+            blackout.style.display = 'none';
+            this.buildActFinalRedPhoneRoom();
+        }, 2800);
+    }
+
+    /**
+     * Sala completamente preta onde apenas há um telefone branco
+     * apoiado sobre uma mesa redonda.
+     */
+    buildActFinalRedPhoneRoom() {
+        while (this.scene.children.length > 0) {
+            this.scene.remove(this.scene.children[0]);
+        }
+        this.walkableZones = [];
+        this.solidObstacles = [];
+        this.interactables = [];
+
+        // Sala completamente preta sem luzes nem chão visível
+        this.scene.background = new THREE.Color(0x000000);
+        this.scene.fog = new THREE.FogExp2(0x000000, 0.03);
+
+        // Posiciona o jogador de frente para a mesa redonda com o telefone vermelho
+        this.player.pos.set(0, 1.65, 2.4);
+        this.player.yaw = 0;
+        this.player.pitch = -0.14;
+
+        // Área caminhável ao redor da mesa
+        this.walkableZones.push({ minX: -3.5, maxX: 3.5, minZ: -3.5, maxZ: 3.5 });
+
+        // Luz de holofote branca acima do telefone
+        const yellowSpotlight = new THREE.SpotLight(0xffffff, 3.2, 12, Math.PI / 6, 0.55, 1.2);
+        yellowSpotlight.position.set(0, 4.2, 0);
+        yellowSpotlight.target.position.set(0, 0.85, 0);
+        this.scene.add(yellowSpotlight, yellowSpotlight.target);
+
+        const spotlightCone = new THREE.Mesh(
+            new THREE.ConeGeometry(1.15, 3.4, 24, 1, true),
+            new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.16,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            })
+        );
+        spotlightCone.position.set(0, 2.5, 0);
+        this.scene.add(spotlightCone);
+
+        // Mesa redonda simples e definida no breu
+        const tableGroup = new THREE.Group();
+        tableGroup.position.set(0, 0, 0);
+
+        const tableTopMat = new THREE.MeshBasicMaterial({ color: 0x3b2820 });
+        const tableTrimMat = new THREE.MeshBasicMaterial({ color: 0x54392e });
+        const tableLegMat = new THREE.MeshBasicMaterial({ color: 0x241813 });
+
+        const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.08, 28), tableTopMat);
+        tableTop.position.set(0, 0.78, 0);
+
+        const tableRim = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.025, 8, 28), tableTrimMat);
+        tableRim.rotation.x = Math.PI / 2;
+        tableRim.position.set(0, 0.78, 0);
+
+        const tablePedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.74, 16), tableLegMat);
+        tablePedestal.position.set(0, 0.37, 0);
+
+        const tableBase = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 0.05, 20), tableLegMat);
+        tableBase.position.set(0, 0.025, 0);
+
+        tableGroup.add(tableTop, tableRim, tablePedestal, tableBase);
+        this.scene.add(tableGroup);
+
+        // Colisão ao redor da mesa redonda
+        this.solidObstacles.push({ minX: -0.95, maxX: 0.95, minZ: -0.95, maxZ: 0.95 });
+
+        // Telefone branco sobre a mesa redonda sob o holofote amarelo
+        const phoneGroup = new THREE.Group();
+        phoneGroup.position.set(0, 0.82, 0);
+
+        const whiteBodyMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const whiteShadeMat = new THREE.MeshBasicMaterial({ color: 0xd8dee6 });
+        const dialMat = new THREE.MeshBasicMaterial({ color: 0x1a1414 });
+
+        // Base do telefone
+        const phoneBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.36), whiteBodyMat);
+        phoneBase.position.set(0, 0.04, 0);
+
+        const phoneSlope = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.26), whiteShadeMat);
+        phoneSlope.position.set(0, 0.09, -0.02);
+        phoneSlope.rotation.x = -0.22;
+
+        // Disco / teclas centrais
+        const dialDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 18), dialMat);
+        dialDisc.position.set(0, 0.115, 0.04);
+        dialDisc.rotation.x = -0.22;
+
+        // Monofone / fone apoiado no topo
+        const handsetBar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.055, 0.085), whiteBodyMat);
+        handsetBar.position.set(0, 0.145, -0.02);
+
+        const handsetLeft = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.08, 0.11), whiteBodyMat);
+        handsetLeft.position.set(-0.16, 0.135, -0.02);
+
+        const handsetRight = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.08, 0.11), whiteBodyMat);
+        handsetRight.position.set(0.16, 0.135, -0.02);
+
+        // Fio espiralado lateral discreto
+        const cordMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), whiteShadeMat);
+        cordMesh.position.set(-0.19, 0.03, 0.14);
+
+        phoneGroup.add(phoneBase, phoneSlope, dialDisc, handsetBar, handsetLeft, handsetRight, cordMesh);
+        this.scene.add(phoneGroup);
+
+        this.redPhoneAnswered = false;
+        this.interactables.push({
+            id: 'RED_PHONE',
+            pos: new THREE.Vector3(0, 0.9, 0),
+            aimTarget: new THREE.Vector3(0, 0.92, 0),
+            aimRadius: 0.75,
+            radius: 2.8,
+            prompt: 'Pressione [E] para ligar para cliente',
+            onInteract: () => this.triggerRedPhoneDialogue()
+        });
+
+        this.currentAct = 'ACT_FINAL_PHONE';
+        document.getElementById('act-hud').textContent = '';
+        this.audio.setAmbientLevel(0.0, 1.0);
+    }
+
+    /**
+     * Interação com o telefone na sala completamente preta
+     */
+    triggerRedPhoneDialogue() {
+        if (this.isDialogueOpen) return;
+        this.audio.playVoiceBlip('SYSTEM');
+
+        const lines = [
+            { speaker: 'W.D. GASTER', portrait: this.phoneGasterPortraitCanvas, text: '* (Você disca e liga no telefone...)' },
+            { speaker: 'W.D. GASTER', portrait: this.phoneGasterPortraitCanvas, text: '* É você que procura se tornar um big shot?' },
+            { speaker: '???', portrait: this.mysteryPortraitCanvas, text: '* Quem é você?' }
+        ];
+
+        this.startDialogue(lines, () => {
+            if (!this.redPhoneAnswered) {
+                this.redPhoneAnswered = true;
+                this.triggerFinalEnding();
+            }
+        });
     }
 
     /**
@@ -2740,7 +2948,7 @@ class GasterCoreGame {
             return;
         }
 
-        if (this.currentAct === 'TRANSITION_TROOM' || this.currentAct === 'ENDING') {
+        if (this.currentAct === 'TRANSITION_TROOM' || this.currentAct === 'TRANSITION_PHONE_ROOM' || this.currentAct === 'ENDING') {
             return;
         }
 
@@ -2794,21 +3002,21 @@ class GasterCoreGame {
             if (this.player.pos.x < 8) {
                 // Dentro do Laboratório
                 this.currentAct = 'ACT1_LAB';
-                document.getElementById('act-hud').textContent = 'ATO I - LABORATÓRIO DE HOTLAND';
+                document.getElementById('act-hud').textContent = '';
                 this.ambientLight.intensity = 0.95;
                 this.corePointLight.intensity = 0;
                 this.audio.setAmbientLevel(0.0, 1.0);
             } else if (this.player.pos.x >= 8 && this.player.pos.x < 34) {
                 // Passarela de Hotland
                 this.currentAct = 'ACT1_HOTLAND';
-                document.getElementById('act-hud').textContent = 'ATO I - PASSARELA DE HOTLAND';
+                document.getElementById('act-hud').textContent = '';
                 this.ambientLight.intensity = 0.72;
                 this.corePointLight.intensity = 0.8;
                 this.audio.setAmbientLevel(0.08, 0.9);
             } else if (this.player.pos.x >= 34) {
                 // Interior do CORE
                 this.currentAct = 'ACT2_CORE';
-                document.getElementById('act-hud').textContent = 'ATO II - INTERIOR DO CORE';
+                document.getElementById('act-hud').textContent = '';
                 this.ambientLight.intensity = 0.48;
                 this.corePointLight.intensity = 2.4;
 
@@ -2824,7 +3032,7 @@ class GasterCoreGame {
             }
         }
 
-        // 5. Lógica do Ato 3 (Sala em "T" e aproximação de Frisk)
+        // 5. Lógica da Sala em "T" e aproximação de Frisk
         if (this.currentAct === 'ACT3_TROOM' && this.friskGroup && this.friskApproachStarted) {
             // Frisk caminha lentamente pela haste do T em direção a W.D. Gaster
             const targetPos = new THREE.Vector3(this.player.pos.x, 0, this.player.pos.z);
@@ -2873,7 +3081,7 @@ class GasterCoreGame {
             const realDist = Math.hypot(dx, dz);
 
             if (realDist <= 1.25) {
-                this.triggerFinalEnding();
+                this.enterActFinalRedPhoneRoomWithBlackout();
                 return;
             }
         }
