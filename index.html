@@ -1,0 +1,3084 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>UNDERTALE: THE CORE INCIDENT (W.D. Gaster)</title>
+    <!-- Fonte Pixelada estilo Undertale -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <!-- Three.js via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000000;
+            font-family: 'Press Start 2P', monospace;
+            color: #ffffff;
+        }
+
+        /* Canvas 3D esticado com renderização pixelada nítida */
+        #game-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            z-index: 1;
+        }
+
+        /* Efeito sutil de scanlines CRT */
+        #crt-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.22) 50%
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Mira central */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            background-color: rgba(255, 255, 255, 0.75);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 3;
+            box-shadow: 0 0 0 2px #000;
+            transition: transform 0.1s, background-color 0.1s;
+        }
+
+        #crosshair.active {
+            transform: translate(-50%, -50%) scale(1.8);
+            background-color: #ffff00;
+        }
+
+        /* Aviso de interação [E] */
+        #interact-prompt {
+            position: fixed;
+            top: 56%;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #000000;
+            border: 3px solid #ffffff;
+            padding: 8px 14px;
+            font-size: 12px;
+            color: #ffff00;
+            text-shadow: 2px 2px #000;
+            z-index: 4;
+            display: none;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        /* Caixa de Diálogo Clássica de Undertale no topo da tela */
+        #dialogue-box {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(92vw, 760px);
+            min-height: 148px;
+            background-color: #000000;
+            border: 5px solid #ffffff;
+            padding: 18px 22px;
+            z-index: 10;
+            display: none;
+            flex-direction: row;
+            align-items: flex-start;
+            gap: 18px;
+            box-shadow: 0 0 0 4px #000000;
+        }
+
+        #dialogue-portrait {
+            width: 84px;
+            height: 84px;
+            border: 2px solid #333;
+            background: #000;
+            image-rendering: pixelated;
+            flex-shrink: 0;
+        }
+
+        #dialogue-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 96px;
+        }
+
+        #dialogue-speaker {
+            font-size: 12px;
+            color: #aaaaaa;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+
+        #dialogue-text {
+            font-size: clamp(13px, 2vw, 17px);
+            line-height: 1.6;
+            color: #ffffff;
+            word-break: break-word;
+        }
+
+        #dialogue-continue {
+            align-self: flex-end;
+            font-size: 11px;
+            color: #ffff00;
+            margin-top: 10px;
+            animation: blink 0.8s infinite;
+        }
+
+        /* Visualizador de Câmera Pixelada do Megacomputador */
+        #camera-feed-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.86);
+            z-index: 15;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+
+        #camera-feed-frame {
+            width: min(92vw, 720px);
+            background: #070a0d;
+            border: 5px solid #ffffff;
+            padding: 14px;
+            box-shadow: 0 0 0 4px #000000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        #camera-feed-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: clamp(10px, 1.6vw, 12px);
+            color: #6be8ff;
+        }
+
+        #camera-feed-canvas {
+            width: 100%;
+            height: auto;
+            aspect-ratio: 16 / 9;
+            border: 3px solid #3c4b54;
+            background: #000000;
+            image-rendering: pixelated;
+            display: block;
+        }
+
+        #camera-feed-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: clamp(9px, 1.5vw, 11px);
+            color: #ffff00;
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        /* Telas de Transição / Fade / Corte Seco */
+        #blackout-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: #000000;
+            z-index: 20;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+        }
+
+        #wingdings-text {
+            font-size: clamp(14px, 2.5vw, 22px);
+            color: #ffffff;
+            letter-spacing: 3px;
+            line-height: 2;
+            opacity: 0;
+            transition: opacity 1s;
+        }
+
+        /* Tela Inicial / Instruções e Clique para travar mouse */
+        #start-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(0, 0, 0, 0.94);
+            z-index: 30;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+        }
+
+        .ut-panel {
+            background-color: #000000;
+            border: 5px solid #ffffff;
+            padding: clamp(20px, 4vw, 38px);
+            max-width: 680px;
+            width: 100%;
+        }
+
+        .ut-title {
+            font-size: clamp(16px, 3vw, 24px);
+            color: #ffffff;
+            margin-bottom: 14px;
+            line-height: 1.5;
+        }
+
+        .ut-subtitle {
+            font-size: clamp(11px, 1.8vw, 13px);
+            color: #ff4444;
+            margin-bottom: 24px;
+            line-height: 1.6;
+        }
+
+        .ut-controls {
+            text-align: left;
+            font-size: clamp(10px, 1.6vw, 12px);
+            line-height: 2;
+            color: #cccccc;
+            border-top: 2px dashed #444;
+            border-bottom: 2px dashed #444;
+            padding: 16px 0;
+            margin-bottom: 24px;
+        }
+
+        .ut-btn {
+            background-color: #000000;
+            color: #ffff00;
+            border: 4px solid #ffff00;
+            padding: 14px 28px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(13px, 2vw, 16px);
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .ut-btn:hover {
+            background-color: #ffff00;
+            color: #000000;
+        }
+
+        /* HUD sutil do Ato Atual */
+        #act-hud {
+            position: fixed;
+            bottom: 14px;
+            left: 16px;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.55);
+            z-index: 4;
+            pointer-events: none;
+            text-shadow: 2px 2px #000;
+        }
+
+        /* Controles virtuais para dispositivos touch (mobile/tablet) */
+        #mobile-controls {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            z-index: 8;
+            pointer-events: none;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+
+        @media (pointer: coarse) {
+            #mobile-controls {
+                display: flex;
+            }
+        }
+
+        .touch-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 46px);
+            grid-template-rows: repeat(3, 46px);
+            gap: 4px;
+            pointer-events: auto;
+        }
+
+        .touch-btn {
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid #fff;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+        }
+
+        .touch-btn:active {
+            background: #ffff00;
+            color: #000;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas Principal 3D (Resolução interna baixa para pixel art) -->
+    <canvas id="game-canvas"></canvas>
+    <div id="crt-overlay"></div>
+    <div id="crosshair"></div>
+    <div id="act-hud">ATO I - LABORATÓRIO DE HOTLAND</div>
+
+    <!-- Aviso de Interação -->
+    <div id="interact-prompt">Pressione [E] para interagir</div>
+
+    <!-- Caixa de Diálogo estilo Undertale -->
+    <div id="dialogue-box">
+        <canvas id="dialogue-portrait" width="48" height="48"></canvas>
+        <div id="dialogue-content">
+            <div>
+                <div id="dialogue-speaker">W.D. GASTER</div>
+                <div id="dialogue-text"></div>
+            </div>
+            <div id="dialogue-continue">[E / CLIQUE] ▼</div>
+        </div>
+    </div>
+
+    <!-- Visualizador de Câmera Pixelada do Megacomputador -->
+    <div id="camera-feed-overlay">
+        <div id="camera-feed-frame">
+            <div id="camera-feed-header">
+                <span>CAM-01 // ENTRADA DE HOTLAND -> WATERFALL</span>
+                <span style="color:#ff5566;">● AO VIVO</span>
+            </div>
+            <canvas id="camera-feed-canvas" width="240" height="135"></canvas>
+            <div id="camera-feed-footer">
+                <span>* CRIANÇA ESQUELETO BRINCANDO</span>
+                <span>[E / ESC / CLIQUE] FECHAR</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tela de Corte Seco / Preto Absoluto / Final -->
+    <div id="blackout-screen">
+        <div id="wingdings-text"></div>
+        <button id="restart-btn" class="ut-btn" style="display: none; margin-top: 32px;">REINICIAR MEMÓRIA</button>
+    </div>
+
+    <!-- Tela Inicial / Pause -->
+    <div id="start-overlay">
+        <div class="ut-panel">
+            <div class="ut-title">* ENTRY NUMBER SEVENTEEN *</div>
+            <div class="ut-subtitle">DARK DARKER YET DARKER<br>THE SHADOWS CUTTING DEEPER</div>
+            <div class="ut-controls">
+                <div>► <span style="color:#ffff00">W A S D</span> : Caminhar</div>
+                <div>► <span style="color:#ffff00">MOUSE</span> : Olhar ao redor</div>
+                <div>► <span style="color:#ffff00">E / CLIQUE</span> : Interagir / Avançar diálogo</div>
+                <div style="margin-top:8px; color:#88ff88;">* Recomendado jogar com fones de ouvido.</div>
+            </div>
+            <button id="start-btn" class="ut-btn">INICIAR EXPERIMENTO</button>
+        </div>
+    </div>
+
+    <!-- Controles Touch para Mobile/Tablet -->
+    <div id="mobile-controls">
+        <div class="touch-pad">
+            <div></div>
+            <button class="touch-btn" data-key="KeyW">W</button>
+            <div></div>
+            <button class="touch-btn" data-key="KeyA">A</button>
+            <button class="touch-btn" data-key="KeyS">S</button>
+            <button class="touch-btn" data-key="KeyD">D</button>
+            <div></div>
+            <div></div>
+            <div></div>
+        </div>
+        <button class="touch-btn" id="touch-interact" style="width: 72px; height: 72px; pointer-events: auto; border-color: #ffff00; color: #ffff00;">[E]</button>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * SISTEMA DE ÁUDIO PROCEDURAL (WEB AUDIO API)
+ * Gera bips de voz estilo Undertale (Gaster & Alphys), passos metálicos,
+ * zumbido industrial do CORE, falha estrutural, vento da queda e choro final.
+ * ============================================================================
+ */
+class UndertaleAudioEngine {
+    constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.humOsc1 = null;
+        this.humOsc2 = null;
+        this.humGain = null;
+        this.windGain = null;
+        this.isInitialized = false;
+    }
+
+    init() {
+        if (this.isInitialized) {
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.65;
+        this.masterGain.connect(this.ctx.destination);
+
+        // Configura drone ambiental contínuo (inicialmente mudo)
+        this.setupAmbientDrone();
+        this.isInitialized = true;
+    }
+
+    setupAmbientDrone() {
+        this.humGain = this.ctx.createGain();
+        this.humGain.gain.value = 0.0;
+        this.humGain.connect(this.masterGain);
+
+        // Zumbido grave elétrico de máquinas do CORE
+        this.humOsc1 = this.ctx.createOscillator();
+        this.humOsc1.type = 'sawtooth';
+        this.humOsc1.frequency.value = 55; // Lá grave (55Hz)
+
+        this.humOsc2 = this.ctx.createOscillator();
+        this.humOsc2.type = 'triangle';
+        this.humOsc2.frequency.value = 110.5; // Batimento binaural sutil
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 180;
+
+        this.humOsc1.connect(filter);
+        this.humOsc2.connect(filter);
+        filter.connect(this.humGain);
+
+        this.humOsc1.start();
+        this.humOsc2.start();
+    }
+
+    setAmbientLevel(level, pitchMultiplier = 1.0) {
+        if (!this.isInitialized) return;
+        const now = this.ctx.currentTime;
+        this.humGain.gain.setTargetAtTime(level, now, 0.4);
+        this.humOsc1.frequency.setTargetAtTime(55 * pitchMultiplier, now, 0.4);
+        this.humOsc2.frequency.setTargetAtTime(110.5 * pitchMultiplier, now, 0.4);
+    }
+
+    // Vozes de Diálogo estilo Undertale
+    playVoiceBlip(speaker) {
+        if (!this.isInitialized) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        if (speaker === 'GASTER') {
+            // Voz grave, distorcida e misteriosa (estilo Entry 17)
+            osc.type = 'square';
+            const freqs = [95, 112, 84, 128, 76];
+            osc.frequency.setValueAtTime(freqs[Math.floor(Math.random() * freqs.length)], now);
+            osc.frequency.exponentialRampToValueAtTime(55, now + 0.075);
+
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.085);
+        } else if (speaker === 'ALPHYS') {
+            // Bip agudo e ansioso característico da Dra. Alphys
+            osc.type = 'square';
+            const baseFreq = 490 + Math.random() * 90;
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.setValueAtTime(baseFreq * 1.15, now + 0.025);
+
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.06);
+        } else {
+            // Narrador / Sistema
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(320, now);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.055);
+        }
+    }
+
+    // Passos adaptados ao piso (azulejo do lab, grade metálica Hotland/CORE, ou eco no vazio)
+    playFootstep(surfaceType) {
+        if (!this.isInitialized) return;
+        const now = this.ctx.currentTime;
+
+        if (surfaceType === 'LAB') {
+            // Passo suave em piso de azulejo
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(140 + Math.random() * 20, now);
+            osc.frequency.exponentialRampToValueAtTime(45, now + 0.06);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.07);
+        } else if (surfaceType === 'METAL') {
+            // Passo metálico ressonante em Hotland / CORE
+            const osc = this.ctx.createOscillator();
+            const osc2 = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc2.type = 'sawtooth';
+            const f = 210 + Math.random() * 35;
+            osc.frequency.setValueAtTime(f, now);
+            osc.frequency.exponentialRampToValueAtTime(75, now + 0.09);
+            osc2.frequency.setValueAtTime(f * 1.48, now);
+            osc2.frequency.exponentialRampToValueAtTime(90, now + 0.09);
+
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+
+            osc.connect(gain);
+            osc2.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc2.start(now);
+            osc.stop(now + 0.1);
+            osc2.stop(now + 0.1);
+        } else if (surfaceType === 'VOID') {
+            // Passo seco e solitário na Sala em T
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.exponentialRampToValueAtTime(55, now + 0.09);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.11);
+        }
+    }
+
+    // Estalo metálico + distorção + vento da queda no CORE
+    playCoreCollapseAndFall() {
+        if (!this.isInitialized) return;
+        const now = this.ctx.currentTime;
+
+        // 1. Estalo metálico violento
+        const snapOsc = this.ctx.createOscillator();
+        const snapGain = this.ctx.createGain();
+        snapOsc.type = 'sawtooth';
+        snapOsc.frequency.setValueAtTime(420, now);
+        snapOsc.frequency.exponentialRampToValueAtTime(38, now + 0.45);
+        snapGain.gain.setValueAtTime(0.55, now);
+        snapGain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+        snapOsc.connect(snapGain);
+        snapGain.connect(this.masterGain);
+        snapOsc.start(now);
+        snapOsc.stop(now + 0.55);
+
+        // 2. Ruído branco filtrado para vento descendente
+        const bufferSize = this.ctx.sampleRate * 2.4;
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            output[i] = Math.random() * 2 - 1;
+        }
+
+        const whiteNoise = this.ctx.createBufferSource();
+        whiteNoise.buffer = noiseBuffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(220, now + 0.1);
+        filter.frequency.exponentialRampToValueAtTime(980, now + 1.8);
+        filter.Q.value = 2.5;
+
+        const noiseGain = this.ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.01, now);
+        noiseGain.gain.linearRampToValueAtTime(0.45, now + 0.4);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 2.3);
+
+        whiteNoise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(this.masterGain);
+        whiteNoise.start(now);
+
+        // 3. Tom descendente de distorção (Gaster motif invertido)
+        const fallOsc = this.ctx.createOscillator();
+        const fallGain = this.ctx.createGain();
+        fallOsc.type = 'square';
+        fallOsc.frequency.setValueAtTime(310, now + 0.15);
+        fallOsc.frequency.exponentialRampToValueAtTime(32, now + 2.1);
+        fallGain.gain.setValueAtTime(0.28, now + 0.15);
+        fallGain.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
+
+        fallOsc.connect(fallGain);
+        fallGain.connect(this.masterGain);
+        fallOsc.start(now + 0.15);
+        fallOsc.stop(now + 2.25);
+    }
+
+    // Som de choro melancólico e ecoado no encerramento final
+    playMelancholicCryEnding() {
+        if (!this.isInitialized) return;
+        const now = this.ctx.currentTime;
+
+        // Cria delay/eco melancólico
+        const delay = this.ctx.createDelay();
+        delay.delayTime.value = 0.38;
+        const feedback = this.ctx.createGain();
+        feedback.gain.value = 0.52;
+        const delayFilter = this.ctx.createBiquadFilter();
+        delayFilter.type = 'lowpass';
+        delayFilter.frequency.value = 900;
+
+        delay.connect(delayFilter);
+        delayFilter.connect(feedback);
+        feedback.connect(delay);
+        delayFilter.connect(this.masterGain);
+
+        // Três soluços vocais sintetizados descendentes com vibrato trêmulo
+        const sobTimes = [0.1, 1.35, 2.75];
+        const sobPitches = [520, 465, 390];
+
+        sobTimes.forEach((offset, idx) => {
+            const t = now + offset;
+            const dur = 0.95 + idx * 0.18;
+
+            const voiceOsc = this.ctx.createOscillator();
+            const formantFilter = this.ctx.createBiquadFilter();
+            const voiceGain = this.ctx.createGain();
+
+            // Vibrato de choro (tremolo na frequência)
+            const vibrato = this.ctx.createOscillator();
+            const vibratoGain = this.ctx.createGain();
+            vibrato.frequency.value = 6.8;
+            vibratoGain.gain.value = 16;
+            vibrato.connect(vibratoGain);
+            vibratoGain.connect(voiceOsc.frequency);
+
+            voiceOsc.type = 'triangle';
+            const startF = sobPitches[idx];
+            voiceOsc.frequency.setValueAtTime(startF * 0.92, t);
+            voiceOsc.frequency.linearRampToValueAtTime(startF, t + 0.15);
+            voiceOsc.frequency.exponentialRampToValueAtTime(startF * 0.68, t + dur);
+
+            formantFilter.type = 'bandpass';
+            formantFilter.frequency.value = 720;
+            formantFilter.Q.value = 3.2;
+
+            voiceGain.gain.setValueAtTime(0.001, t);
+            voiceGain.gain.linearRampToValueAtTime(0.28, t + 0.12);
+            voiceGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+            voiceOsc.connect(formantFilter);
+            formantFilter.connect(voiceGain);
+            voiceGain.connect(this.masterGain);
+            voiceGain.connect(delay);
+
+            vibrato.start(t);
+            voiceOsc.start(t);
+            vibrato.stop(t + dur + 0.05);
+            voiceOsc.stop(t + dur + 0.05);
+        });
+    }
+}
+
+/**
+ * ============================================================================
+ * GERADOR DE TEXTURAS E SPRITES PIXEL ART (CANVAS 2D PROCEDURAL)
+ * Baseado nas imagens de referência de Hotland, Laboratório da Alphys,
+ * CORE, Alphys, Frisk e Sala em T.
+ * ============================================================================
+ */
+class PixelTextureFactory {
+    static createCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        return { c, ctx };
+    }
+
+    static toTexture(canvas, repeatX = 1, repeatY = 1) {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        tex.generateMipmaps = false;
+        if (repeatX > 1 || repeatY > 1) {
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(repeatX, repeatY);
+        }
+        return tex;
+    }
+
+    // 1. Piso de azulejo azul-ciano claro do Laboratório (Ref: image_9d2bb6.webp)
+    static createLabFloorTexture(rx = 8, ry = 6) {
+        const { c, ctx } = this.createCanvas(32, 32);
+        ctx.fillStyle = '#c8f4f9';
+        ctx.fillRect(0, 0, 32, 32);
+        // Linhas dos azulejos
+        ctx.fillStyle = '#9ad9e3';
+        ctx.fillRect(0, 0, 32, 2);
+        ctx.fillRect(0, 0, 2, 32);
+        // Brilho sutil
+        ctx.fillStyle = '#e4fcff';
+        ctx.fillRect(4, 4, 10, 2);
+        return this.toTexture(c, rx, ry);
+    }
+
+    // 2. Parede verde-menta clara com rodapé e friso superior do Laboratório (Ref: image_9d2bb6.webp)
+    static createLabWallTexture(rx = 6, ry = 1) {
+        const { c, ctx } = this.createCanvas(64, 64);
+        // Fundo verde-menta
+        ctx.fillStyle = '#d4f7b8';
+        ctx.fillRect(0, 0, 64, 64);
+        // Borda superior verde-oliva/lima
+        ctx.fillStyle = '#8cc657';
+        ctx.fillRect(0, 0, 64, 5);
+        // Rodapé inferior escuro
+        ctx.fillStyle = '#5c7c48';
+        ctx.fillRect(0, 56, 64, 4);
+        ctx.fillStyle = '#7ea364';
+        ctx.fillRect(0, 60, 64, 4);
+        // Tubulação/fio vertical sutil
+        ctx.fillStyle = '#b4b094';
+        ctx.fillRect(30, 14, 2, 34);
+        ctx.fillStyle = '#9e9a7e';
+        ctx.fillRect(28, 32, 6, 6);
+        return this.toTexture(c, rx, ry);
+    }
+
+    // 3. Tela do supercomputador/monitor gigante do Laboratório
+    static createLabMonitorTexture() {
+        const { c, ctx } = this.createCanvas(64, 64);
+        // Imagem azul preenchendo toda a tela do computador pequeno
+        ctx.fillStyle = '#9cf6ff';
+        ctx.fillRect(0, 0, 64, 64);
+        ctx.fillStyle = '#38b6c9';
+        ctx.fillRect(4, 34, 56, 2);
+        ctx.fillRect(22, 4, 2, 56);
+        ctx.fillRect(42, 4, 2, 56);
+        // Curva de sinal/medição na tela
+        ctx.fillStyle = '#0c5c6b';
+        ctx.fillRect(6, 30, 10, 3);
+        ctx.fillRect(16, 20, 8, 10);
+        ctx.fillRect(24, 20, 10, 3);
+        ctx.fillRect(34, 23, 10, 14);
+        ctx.fillRect(44, 35, 14, 3);
+        // Reflexo superior
+        ctx.fillStyle = '#e8feff';
+        ctx.fillRect(8, 8, 22, 3);
+        return this.toTexture(c);
+    }
+
+    // Tela do megacomputador com quatro câmeras desligadas
+    static createMegaComputerCamerasTexture() {
+        const { c, ctx } = this.createCanvas(64, 64);
+        ctx.fillStyle = '#586e75';
+        ctx.fillRect(4, 4, 56, 56);
+        ctx.fillStyle = '#3b4b52';
+        ctx.fillRect(4, 4, 56, 3);
+        ctx.fillRect(4, 57, 56, 3);
+
+        ctx.fillStyle = '#14191d';
+        ctx.fillRect(10, 10, 44, 30);
+
+        // Quatro quadrantes de câmera desligados (escuras com bordas e indicador apagado)
+        const cams = [
+            [12, 12], [33, 12],
+            [12, 26], [33, 26]
+        ];
+        cams.forEach(([x, y]) => {
+            ctx.fillStyle = '#07090b';
+            ctx.fillRect(x, y, 19, 12);
+            ctx.fillStyle = '#263038';
+            ctx.fillRect(x, y, 19, 1);
+            ctx.fillRect(x, y + 11, 19, 1);
+            ctx.fillRect(x, y, 1, 12);
+            ctx.fillRect(x + 18, y, 1, 12);
+            // Indicador de câmera desligada
+            ctx.fillStyle = '#3a2226';
+            ctx.fillRect(x + 15, y + 2, 2, 2);
+        });
+
+        ctx.fillStyle = '#2d393e';
+        ctx.fillRect(12, 43, 40, 10);
+        ctx.fillStyle = '#ff4b6e';
+        ctx.fillRect(17, 46, 6, 4);
+        ctx.fillStyle = '#ffe64b';
+        ctx.fillRect(27, 46, 6, 4);
+        ctx.fillStyle = '#4bff88';
+        ctx.fillRect(37, 46, 6, 4);
+        ctx.fillStyle = '#6be8ff';
+        ctx.fillRect(45, 47, 4, 2);
+        return this.toTexture(c);
+    }
+
+    // 4. Porta metálica da direita do Laboratório (Ref: image_9d2bb6.webp)
+    static createLabDoorTexture() {
+        const { c, ctx } = this.createCanvas(48, 64);
+        ctx.fillStyle = '#7c878e';
+        ctx.fillRect(0, 0, 48, 64);
+        ctx.fillStyle = '#d8e0e5';
+        ctx.fillRect(4, 4, 40, 60);
+        // Reflexo diagonal na porta
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(10, 14);
+        ctx.lineTo(28, 8);
+        ctx.lineTo(18, 36);
+        ctx.fill();
+        // Maçaneta desenhada do lado de fora à esquerda
+        ctx.fillStyle = '#444b50';
+        ctx.fillRect(8, 34, 4, 4);
+        return this.toTexture(c);
+    }
+
+    // Porta interna mantendo a maçaneta desenhada na posição original
+    static createLabInnerDoorTexture() {
+        const { c, ctx } = this.createCanvas(48, 64);
+        ctx.fillStyle = '#7c878e';
+        ctx.fillRect(0, 0, 48, 64);
+        ctx.fillStyle = '#d8e0e5';
+        ctx.fillRect(4, 4, 40, 60);
+        // Reflexo diagonal na porta
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(10, 14);
+        ctx.lineTo(28, 8);
+        ctx.lineTo(18, 36);
+        ctx.fill();
+        // Maçaneta interna no lado direito original
+        ctx.fillStyle = '#444b50';
+        ctx.fillRect(36, 34, 4, 4);
+        return this.toTexture(c);
+    }
+
+    // Porta de banheiro azul pixelada
+    static createBathroomDoorTexture() {
+        const { c, ctx } = this.createCanvas(48, 64);
+        // Batente/borda azul-claro brilhante
+        ctx.fillStyle = '#4da1ff';
+        ctx.fillRect(0, 0, 48, 64);
+        // Folha azul clara bem iluminada sem ícone de pessoa
+        ctx.fillStyle = '#8cc6ff';
+        ctx.fillRect(4, 3, 40, 61);
+        ctx.fillStyle = '#c2e2ff';
+        ctx.fillRect(7, 6, 34, 6);
+        // Painéis superior e inferior da porta
+        ctx.fillStyle = '#73b8ff';
+        ctx.fillRect(9, 13, 30, 16);
+        ctx.fillRect(9, 34, 30, 24);
+        // Maçaneta metálica clara
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(35, 35, 4, 4);
+        return this.toTexture(c);
+    }
+
+    // 5. Rocha e Tijolos Laranja/Marrom de Hotland (Ref: image_9f6834.png)
+    static createHotlandRockTexture(rx = 8, ry = 2) {
+        const { c, ctx } = this.createCanvas(32, 32);
+        ctx.fillStyle = '#5e1906';
+        ctx.fillRect(0, 0, 32, 32);
+        // Blocos escalonados estilo Hotland
+        const colors = ['#8c2a0b', '#b84214', '#420f03'];
+        for (let y = 0; y < 32; y += 8) {
+            const offset = (y / 8) % 2 === 0 ? 0 : 8;
+            for (let x = -8; x < 32; x += 16) {
+                ctx.fillStyle = colors[0];
+                ctx.fillRect(x + offset + 1, y + 1, 14, 6);
+                ctx.fillStyle = colors[1];
+                ctx.fillRect(x + offset + 1, y + 1, 14, 2);
+                ctx.fillStyle = colors[2];
+                ctx.fillRect(x + offset + 1, y + 6, 14, 1);
+            }
+        }
+        return this.toTexture(c, rx, ry);
+    }
+
+    // 6. Passarela Metálica Laranja/Ocre de Hotland (Ref: image_9f6834.png)
+    static createHotlandBridgeTexture(rx = 2, ry = 12) {
+        const { c, ctx } = this.createCanvas(32, 32);
+        ctx.fillStyle = '#c46b1b';
+        ctx.fillRect(0, 0, 32, 32);
+        // Bordas serrilhadas características das pontes de Hotland
+        ctx.fillStyle = '#7d3408';
+        ctx.fillRect(0, 0, 3, 32);
+        ctx.fillRect(29, 0, 3, 32);
+        ctx.fillStyle = '#e0892b';
+        for (let y = 0; y < 32; y += 4) {
+            ctx.fillRect(3, y, 2, 2);
+            ctx.fillRect(27, y + 2, 2, 2);
+        }
+        return this.toTexture(c, rx, ry);
+    }
+
+    // 7. Lava brilhante no abismo de Hotland (Ref: image_9f6834.png)
+    static createLavaTexture(rx = 16, ry = 16) {
+        const { c, ctx } = this.createCanvas(64, 64);
+        ctx.fillStyle = '#ff1900';
+        ctx.fillRect(0, 0, 64, 64);
+        // Veios amarelos e laranjas incandescentes
+        ctx.fillStyle = '#ff7b00';
+        ctx.fillRect(4, 8, 28, 12);
+        ctx.fillRect(36, 38, 24, 14);
+        ctx.fillStyle = '#fff200';
+        ctx.fillRect(8, 11, 20, 5);
+        ctx.fillRect(40, 42, 16, 6);
+        ctx.fillRect(14, 46, 14, 4);
+        return this.toTexture(c, rx, ry);
+    }
+
+    // 8. Fachada e Corredores Industriais do CORE (Ref: image_9f6834.png)
+    static createCoreWallTexture(rx = 4, ry = 2) {
+        const { c, ctx } = this.createCanvas(64, 64);
+        // Metal vinho-escuro / carmesim industrial
+        ctx.fillStyle = '#240b0e';
+        ctx.fillRect(0, 0, 64, 64);
+
+        // Painéis e tubulações verticais
+        ctx.fillStyle = '#3d1519';
+        ctx.fillRect(4, 2, 22, 60);
+        ctx.fillRect(38, 2, 22, 60);
+
+        // Contornos pretos pixelados
+        ctx.fillStyle = '#0a0203';
+        ctx.fillRect(26, 0, 12, 64);
+        ctx.fillRect(0, 30, 64, 4);
+
+        // Tubos curvos e detalhes
+        ctx.fillStyle = '#521d23';
+        ctx.fillRect(8, 6, 14, 20);
+        ctx.fillRect(42, 38, 14, 20);
+
+        // Luzes de energia vermelho-neon do CORE
+        ctx.fillStyle = '#ff1e27';
+        ctx.fillRect(8, 24, 14, 3);
+        ctx.fillRect(42, 35, 14, 3);
+        ctx.fillRect(29, 12, 6, 12);
+        ctx.fillStyle = '#ff757a';
+        ctx.fillRect(11, 25, 8, 1);
+
+        return this.toTexture(c, rx, ry);
+    }
+
+    // 9. Grade metálica do piso do CORE (com frestas para ver o abismo abaixo)
+    static createCoreFloorTexture(rx = 3, ry = 14) {
+        const { c, ctx } = this.createCanvas(32, 32);
+        ctx.fillStyle = '#180c12';
+        ctx.fillRect(0, 0, 32, 32);
+        // Barras metálicas azul-acinzentadas/vinho escuro
+        ctx.fillStyle = '#36232c';
+        ctx.fillRect(0, 0, 32, 4);
+        ctx.fillRect(0, 16, 32, 4);
+        ctx.fillRect(0, 0, 4, 32);
+        ctx.fillRect(16, 0, 4, 32);
+        // Luzes laterais da passarela do CORE
+        ctx.fillStyle = '#00e5ff';
+        ctx.fillRect(1, 6, 2, 8);
+        ctx.fillRect(29, 22, 2, 8);
+        return this.toTexture(c, rx, ry);
+    }
+
+    // 10. Sprite Pixelado da Dra. Alphys (Ref: image_9e95e4.png)
+    static createAlphysCanvas() {
+        const { c, ctx } = this.createCanvas(48, 48);
+        // Paleta fiel à referência com foco no rosto da Alphys
+        const K = '#000000'; // Contorno preto
+        const Y = '#ffd400'; // Pele amarela
+        const D = '#d9a300'; // Sombra amarela
+        const W = '#f2f2f2'; // Jaleco branco
+        const L = '#ffffff'; // Lentes e dentes
+
+        const px = (x, y, w, h, col) => {
+            ctx.fillStyle = col;
+            ctx.fillRect(x, y, w, h);
+        };
+
+        px(0, 0, 48, 48, K);
+
+        // Espinhos no topo e atrás da cabeça
+        px(16, 5, 6, 6, Y);
+        px(22, 7, 7, 6, Y);
+        px(12, 10, 6, 6, Y);
+        px(9, 15, 6, 5, D);
+
+        // Cabeça e focinho voltados para a direita
+        px(14, 11, 20, 20, Y);
+        px(32, 18, 10, 9, Y);
+        px(15, 28, 18, 4, D);
+
+        // Pescoço e topo do jaleco branco na base do retrato
+        px(18, 32, 10, 4, D);
+        px(10, 36, 26, 12, W);
+
+        // Óculos grandes brancos com contorno preto e pupilas
+        px(19, 13, 9, 9, K);
+        px(29, 13, 9, 9, K);
+        px(17, 15, 2, 2, K);
+        px(28, 15, 1, 2, K);
+        px(38, 15, 2, 2, K);
+
+        px(20, 14, 7, 7, L);
+        px(30, 14, 7, 7, L);
+
+        px(23, 16, 3, 4, K);
+        px(33, 16, 3, 4, K);
+
+        // Narinas no focinho
+        px(34, 21, 2, 2, K);
+        px(38, 21, 2, 2, K);
+
+        // Boca e dentes
+        px(25, 25, 14, 2, K);
+        px(29, 27, 4, 4, L);
+        px(34, 27, 4, 4, L);
+        px(28.5, 26.5, 5, 5, K);
+        px(33.5, 26.5, 5, 5, K);
+        px(29, 27, 4, 4, L);
+        px(34, 27, 4, 4, L);
+
+        return c;
+    }
+
+    // 11. Sprite Pixelado de Frisk (Ref: image_a0078c.png)
+    static createFriskCanvas() {
+        const { c, ctx } = this.createCanvas(32, 40);
+        const H = '#381408'; // Cabelo castanho escuro
+        const S = '#ffd014'; // Pele amarela
+        const B = '#5b9bd5'; // Camisa azul
+        const M = '#e622d8'; // Listras magenta
+
+        const px = (x, y, w, h, col) => {
+            ctx.fillStyle = col;
+            ctx.fillRect(x, y, w, h);
+        };
+
+        // Cabelo
+        px(9, 2, 14, 4, H);
+        px(7, 5, 18, 6, H);
+        px(5, 9, 22, 8, H);
+        px(7, 17, 18, 2, H);
+
+        // Rosto
+        px(9, 9, 14, 10, S);
+        // Franja
+        px(9, 9, 3, 3, H);
+        px(14, 9, 4, 2, H);
+        px(20, 9, 3, 3, H);
+
+        // Olhos fechados (-_-) e boca
+        px(11, 13, 3, 1, '#000000');
+        px(18, 13, 3, 1, '#000000');
+        px(14, 16, 4, 1, '#000000');
+
+        // Pescoço e contorno do tronco
+        px(14, 19, 4, 2, S);
+        px(8, 21, 16, 12, H); // Contorno camisa
+
+        // Camisa azul com duas listras magenta
+        px(10, 21, 12, 10, B);
+        px(7, 23, 3, 6, B); // Braço esq
+        px(22, 23, 3, 6, B); // Braço dir
+        px(10, 24, 12, 2, M); // Lista 1
+        px(10, 28, 12, 2, M); // Lista 2
+
+        // Mãos
+        px(7, 29, 3, 2, S);
+        px(22, 29, 3, 2, S);
+
+        // Calça / Shorts azuis e botas castanhas
+        px(10, 31, 5, 4, B);
+        px(17, 31, 5, 4, B);
+        px(9, 35, 6, 3, H);
+        px(17, 35, 6, 3, H);
+
+        return c;
+    }
+}
+
+/**
+ * ============================================================================
+ * MOTOR PRINCIPAL DO JOGO (THREE.JS + ESTADOS DOS 3 ATOS)
+ * ============================================================================
+ */
+class GasterCoreGame {
+    constructor() {
+        this.canvas = document.getElementById('game-canvas');
+        this.audio = new UndertaleAudioEngine();
+
+        // Resolução interna baixa para estética pixelada autêntica
+        this.renderWidth = 426;
+        this.renderHeight = 240;
+
+        this.renderer = new THREE.WebGLRenderer({
+            canvas: this.canvas,
+            antialias: false,
+            powerPreference: 'high-performance'
+        });
+        this.renderer.setSize(this.renderWidth, this.renderHeight, false);
+
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(68, this.renderWidth / this.renderHeight, 0.1, 120);
+        this.camera.rotation.order = 'YXZ';
+
+        // Estado do jogador
+        this.player = {
+            pos: new THREE.Vector3(-4, 1.65, 0),
+            yaw: -Math.PI / 2, // Olhando para a direita (+X), em direção à Alphys
+            pitch: 0,
+            speed: 4.2,
+            stepTimer: 0,
+            bobTimer: 0
+        };
+
+        // Controles
+        this.keys = {};
+        this.isPointerLocked = false;
+        this.isGameStarted = false;
+
+        // Estado narrativo e dos Atos
+        this.currentAct = 'ACT1_LAB'; // ACT1_LAB -> ACT1_HOTLAND -> ACT2_CORE -> FALLING -> ACT3_TROOM -> ENDING
+        this.talkedToAlphys = false;
+        this.alphysDefaultYaw = -Math.PI * 0.72;
+        this.alphysTargetYaw = -Math.PI * 0.72;
+        this.labDoorOpenProgress = 0;
+        this.labDoorObstacle = null;
+        this.isDialogueOpen = false;
+        this.isCameraFeedOpen = false;
+        this.cameraFeedTime = 0;
+        this.dialogueQueue = [];
+        this.currentDialogueIndex = 0;
+        this.typewriterText = '';
+        this.typewriterIndex = 0;
+        this.typewriterTimer = 0;
+
+        // Variáveis de eventos
+        this.fallVelocity = 0;
+        this.fallTimer = 0;
+        this.shakeIntensity = 0;
+        this.friskApproachStarted = false;
+        this.endingTriggered = false;
+
+        // Colisões (caixas AABB [minX, maxX, minZ, maxZ]) e áreas caminháveis
+        this.walkableZones = [
+            { minX: -7.5, maxX: 7.5, minZ: -4.5, maxZ: 4.5 }
+        ];
+        this.solidObstacles = [];
+        this.interactables = [];
+        this.animatedObjects = [];
+
+        // Sprites principais
+        this.alphysSprite = null;
+        this.alphysGroup = null;
+        this.friskGroup = null;
+        this.friskLeftLeg = null;
+        this.friskRightLeg = null;
+        this.friskLeftArm = null;
+        this.friskRightArm = null;
+        this.coreReactorGroup = null;
+
+        this.initSpritesUI();
+        this.buildWorld();
+        this.bindEvents();
+
+        this.lastTime = performance.now();
+        this.loop = this.loop.bind(this);
+        requestAnimationFrame(this.loop);
+    }
+
+    initSpritesUI() {
+        // Prepara retrato na caixa de diálogo
+        this.alphysCanvas = PixelTextureFactory.createAlphysCanvas();
+        this.friskCanvas = PixelTextureFactory.createFriskCanvas();
+
+        // Cria retrato pixelado refinado do Gaster com óculos e sem pescoço
+        const { c, ctx } = PixelTextureFactory.createCanvas(48, 48);
+        const K = '#000000';
+        const W = '#ffffff';
+        const G = '#d8dee6';
+
+        const px = (x, y, w, h, col) => {
+            ctx.fillStyle = col;
+            ctx.fillRect(x, y, w, h);
+        };
+
+        px(0, 0, 48, 48, K);
+
+        // Cabeça oval branca com contorno preto nítido e sem pescoço abaixo
+        px(16, 6, 16, 2, W);
+        px(13, 8, 22, 3, W);
+        px(11, 11, 26, 16, W);
+        px(13, 27, 22, 4, W);
+        px(16, 31, 16, 3, W);
+        px(19, 34, 10, 2, W);
+
+        // Sombra suave na borda interna inferior da cabeça
+        px(14, 29, 20, 2, G);
+        px(17, 31, 14, 2, G);
+
+        // Óculos retangulares com ponte central e lentes claras
+        px(13, 15, 9, 8, K);
+        px(26, 15, 9, 8, K);
+        px(22, 18, 4, 2, K);
+        px(14, 16, 7, 6, W);
+        px(27, 16, 7, 6, W);
+
+        // Olhos vazios bem definidos dentro das lentes
+        px(16, 17, 3, 4, K);
+        px(29, 17, 3, 4, K);
+
+        // Boca fechada simples (traço horizontal discreto)
+        px(20, 27, 8, 2, K);
+
+        this.gasterCanvas = c;
+    }
+
+    /**
+     * Constrói a geometria 3D conectada do Ato 1 (Laboratório + Passarela Hotland)
+     * e Ato 2 (Entrada e Corredor Central do CORE com o Poço do Reator).
+     */
+    buildWorld() {
+        // Limpa cena
+        while (this.scene.children.length > 0) {
+            this.scene.remove(this.scene.children[0]);
+        }
+        this.walkableZones = [
+            { minX: -7.5, maxX: 7.5, minZ: -4.5, maxZ: 4.5 }
+        ];
+        this.solidObstacles = [];
+        this.interactables = [];
+        this.animatedObjects = [];
+
+        // Iluminação inicial (clara no Laboratório, escurece ao avançar para Hotland/CORE)
+        this.ambientLight = new THREE.AmbientLight(0xffffff, 0.92);
+        this.scene.add(this.ambientLight);
+
+        this.corePointLight = new THREE.PointLight(0xff2233, 0, 28);
+        this.corePointLight.position.set(52, 4, 0);
+        this.scene.add(this.corePointLight);
+
+        this.lavaLight = new THREE.PointLight(0xff5500, 1.4, 32);
+        this.lavaLight.position.set(22, -4, 0);
+        this.scene.add(this.lavaLight);
+
+        this.coreLavaLight = new THREE.PointLight(0xff4400, 2.2, 65);
+        this.coreLavaLight.position.set(56, -5, 0);
+        this.scene.add(this.coreLavaLight);
+
+        this.scene.background = new THREE.Color(0x050202);
+        this.scene.fog = new THREE.FogExp2(0x050202, 0.0085);
+        const labFloorMat = new THREE.MeshBasicMaterial({ map: PixelTextureFactory.createLabFloorTexture(6, 4) });
+        const labWallMat = new THREE.MeshBasicMaterial({ map: PixelTextureFactory.createLabWallTexture(5, 1) });
+        const labCeilMat = new THREE.MeshBasicMaterial({ color: 0x9ec782 });
+
+        // Chão do Laboratório
+        const labFloor = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), labFloorMat);
+        labFloor.rotation.x = -Math.PI / 2;
+        labFloor.position.set(0, 0, 0);
+        this.scene.add(labFloor);
+
+        // Plataforma laranja escura com textura de pedra sob o laboratório até a lava/chão
+        const labBasePlatform = new THREE.Mesh(
+            new THREE.BoxGeometry(16.6, 8.2, 10.6),
+            new THREE.MeshBasicMaterial({ map: PixelTextureFactory.createHotlandRockTexture(8, 4) })
+        );
+        labBasePlatform.position.set(0, -4.15, 0);
+        this.scene.add(labBasePlatform);
+
+        // Teto do Laboratório
+        const labCeil = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), labCeilMat);
+        labCeil.rotation.x = Math.PI / 2;
+        labCeil.position.set(0, 4.2, 0);
+        this.scene.add(labCeil);
+
+        // Telhado cinza e arredondado pelo lado de fora do laboratório (tamanho exato e girado de lado)
+        const labOuterRoofGeo = new THREE.CylinderGeometry(5.0, 5.0, 16.0, 24, 1, false, 0, Math.PI);
+        labOuterRoofGeo.rotateZ(Math.PI / 2);
+        labOuterRoofGeo.rotateY(Math.PI);
+        const labOuterRoofMat = new THREE.MeshBasicMaterial({ color: 0x7b858e });
+        const labOuterRoof = new THREE.Mesh(labOuterRoofGeo, labOuterRoofMat);
+        labOuterRoof.position.set(0, 3.65, 0);
+        this.scene.add(labOuterRoof);
+
+        // Paredes Norte (-Z), Sul (+Z) e Oeste (-X)
+        const wallNorth = new THREE.Mesh(new THREE.PlaneGeometry(16, 4.2), labWallMat);
+        wallNorth.position.set(0, 2.1, -5);
+        this.scene.add(wallNorth);
+
+        const wallSouth = new THREE.Mesh(new THREE.PlaneGeometry(16, 4.2), labWallMat);
+        wallSouth.rotation.y = Math.PI;
+        wallSouth.position.set(0, 2.1, 5);
+        this.scene.add(wallSouth);
+
+        const wallWest = new THREE.Mesh(new THREE.PlaneGeometry(10, 4.2), labWallMat);
+        wallWest.rotation.y = Math.PI / 2;
+        wallWest.position.set(-8, 2.1, 0);
+        this.scene.add(wallWest);
+
+        // Porta da Esquerda do Laboratório (trancada)
+        const doorTex = PixelTextureFactory.createLabDoorTexture();
+        const innerDoorTex = PixelTextureFactory.createLabInnerDoorTexture();
+        const leftLockedDoor = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.4, 2.9),
+            new THREE.MeshBasicMaterial({ map: innerDoorTex, polygonOffset: true, polygonOffsetFactor: -1 })
+        );
+        leftLockedDoor.rotation.y = Math.PI / 2;
+        leftLockedDoor.position.set(-7.96, 1.45, 0);
+        this.scene.add(leftLockedDoor);
+
+        // Painel vermelho ao lado da porta esquerda
+        const leftSwitch = new THREE.Mesh(
+            new THREE.BoxGeometry(0.08, 0.35, 0.25),
+            new THREE.MeshBasicMaterial({ color: 0xff3b3b })
+        );
+        leftSwitch.position.set(-7.94, 1.4, 1.55);
+        this.scene.add(leftSwitch);
+
+        // Registra a porta esquerda como interativa (exige mira direta sobre a porta)
+        this.interactables.push({
+            id: 'LOCKED_LEFT_DOOR',
+            pos: new THREE.Vector3(-7.6, 1.4, 0),
+            aimTarget: new THREE.Vector3(-7.96, 1.45, 0),
+            aimRadius: 1.55,
+            radius: 3.4,
+            prompt: 'Pressione [E] para abrir a porta',
+            onInteract: () => this.triggerLockedDoorDialogue()
+        });
+
+        // Parede Leste (+X = 8) com abertura central para a porta de saída
+        const wallEastLeftMat = new THREE.MeshBasicMaterial({ map: PixelTextureFactory.createLabWallTexture(2, 1) });
+        const wallEastRightMat = new THREE.MeshBasicMaterial({ map: PixelTextureFactory.createLabWallTexture(2, 1) });
+
+        const wallEastLeft = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 4.2), wallEastLeftMat);
+        wallEastLeft.rotation.y = -Math.PI / 2;
+        wallEastLeft.position.set(8, 2.1, -3.1);
+        this.scene.add(wallEastLeft);
+
+        const wallEastRight = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 4.2), wallEastRightMat);
+        wallEastRight.rotation.y = -Math.PI / 2;
+        wallEastRight.position.set(8, 2.1, 3.1);
+        this.scene.add(wallEastRight);
+
+        // Acabamento superior em toda a extensão da parede leste (Y de 2.9 a 4.2, Z de -5 a +5)
+        const wallEastTopMat = new THREE.MeshBasicMaterial({ color: 0xd4f7b8 });
+        const wallEastTop = new THREE.Mesh(
+            new THREE.BoxGeometry(0.16, 1.3, 10.0),
+            wallEastTopMat
+        );
+        wallEastTop.position.set(8.0, 3.55, 0);
+        this.scene.add(wallEastTop);
+
+        // Faixa verde no topo da parede direita igual às outras paredes do laboratório
+        const wallEastTopStripe = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.21, 10.0),
+            new THREE.MeshBasicMaterial({ color: 0x8cc657 })
+        );
+        wallEastTopStripe.position.set(8.0, 4.095, 0);
+        this.scene.add(wallEastTopStripe);
+
+        // Painel/botão azul ao lado da porta da direita (espelhando o botão da porta esquerda)
+        const rightSwitch = new THREE.Mesh(
+            new THREE.BoxGeometry(0.08, 0.35, 0.25),
+            new THREE.MeshBasicMaterial({ color: 0x3b9eff })
+        );
+        rightSwitch.position.set(7.94, 1.4, -1.55);
+        this.scene.add(rightSwitch);
+
+        // Fachada externa branca com detalhes nas quinas (visível de fora ao olhar para o laboratório)
+        const outerWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf4f7fa });
+        const cornerTrimMat = new THREE.MeshBasicMaterial({ color: 0x9aa9b8 });
+        const baseTrimMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1 });
+
+        const outerEastLeft = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.2, 3.8), outerWhiteMat);
+        outerEastLeft.position.set(8.12, 2.1, -3.1);
+        this.scene.add(outerEastLeft);
+
+        const outerEastRight = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.2, 3.8), outerWhiteMat);
+        outerEastRight.position.set(8.12, 2.1, 3.1);
+        this.scene.add(outerEastRight);
+
+        const outerEastTop = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.3, 2.4), outerWhiteMat);
+        outerEastTop.position.set(8.16, 3.55, 0);
+        this.scene.add(outerEastTop);
+
+        // Rodapé branco/cinza claro na face externa da parede leste
+        const outerBaseLeft = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.35, 3.8), baseTrimMat);
+        outerBaseLeft.position.set(8.13, 0.175, -3.1);
+        this.scene.add(outerBaseLeft);
+
+        const outerBaseRight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.35, 3.8), baseTrimMat);
+        outerBaseRight.position.set(8.13, 0.175, 3.1);
+        this.scene.add(outerBaseRight);
+
+        // Detalhe cinza nas quinas inferiores externas do laboratório
+        const bottomCornerTrimMat = new THREE.MeshBasicMaterial({ color: 0x7b858e });
+        const bottomCorners = [
+            [-8.13, 0.22, -5.13],
+            [8.13, 0.22, -5.13],
+            [-8.13, 0.22, 5.13],
+            [8.13, 0.22, 5.13]
+        ];
+        bottomCorners.forEach(([cx, cy, cz]) => {
+            const cornerTrim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.44, 0.18), bottomCornerTrimMat);
+            cornerTrim.position.set(cx, cy, cz);
+            this.scene.add(cornerTrim);
+        });
+
+        // Porta da Direita do Laboratório (abre girando nas dobradiças opostas à maçaneta)
+        this.labDoorPivot = new THREE.Group();
+        this.labDoorPivot.position.set(8.02, 1.45, -1.2);
+        this.scene.add(this.labDoorPivot);
+
+        const rightDoorMaterials = [
+            new THREE.MeshBasicMaterial({ map: doorTex, polygonOffset: true, polygonOffsetFactor: -1 }),
+            new THREE.MeshBasicMaterial({ map: innerDoorTex, polygonOffset: true, polygonOffsetFactor: -1 }),
+            new THREE.MeshBasicMaterial({ color: 0x7c878e }),
+            new THREE.MeshBasicMaterial({ color: 0x7c878e }),
+            new THREE.MeshBasicMaterial({ map: innerDoorTex, polygonOffset: true, polygonOffsetFactor: -1 }),
+            new THREE.MeshBasicMaterial({ map: doorTex, polygonOffset: true, polygonOffsetFactor: -1 })
+        ];
+
+        this.labDoorMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.14, 2.9, 2.4),
+            rightDoorMaterials
+        );
+        this.labDoorMesh.position.set(0, 0, 1.2);
+        this.labDoorPivot.add(this.labDoorMesh);
+
+        // Colisão sólida inicial da porta direita fechada
+        this.labDoorObstacle = { minX: 7.75, maxX: 8.35, minZ: -1.25, maxZ: 1.25 };
+        this.solidObstacles.push(this.labDoorObstacle);
+        this.labDoorOpenedObstacle = null;
+
+        // TV/Monitor Gigante montado na parede norte à esquerda (Ref: image_9d2bb6.webp)
+        const monitorTex = PixelTextureFactory.createLabMonitorTexture();
+        const megaCamerasTex = PixelTextureFactory.createMegaComputerCamerasTexture();
+        const tvGroup = new THREE.Group();
+        tvGroup.position.set(-5.6, 1.65, -4.8);
+
+        const tvShellMat = new THREE.MeshBasicMaterial({ color: 0x586e75 });
+        const tvDarkTrimMat = new THREE.MeshBasicMaterial({ color: 0x2f3d42 });
+        const tvHighlightMat = new THREE.MeshBasicMaterial({ color: 0x7a949e });
+
+        // Moldura externa espessa e painel superior/inferior do megacomputador televisão
+        const tvBackFrame = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.75, 0.32), tvShellMat);
+        tvBackFrame.position.set(0, 0, -0.02);
+        const tvTopBezel = new THREE.Mesh(new THREE.BoxGeometry(3.16, 0.16, 0.38), tvHighlightMat);
+        tvTopBezel.position.set(0, 1.32, 0.01);
+        const tvBottomConsole = new THREE.Mesh(new THREE.BoxGeometry(3.16, 0.24, 0.42), tvDarkTrimMat);
+        tvBottomConsole.position.set(0, -1.28, 0.02);
+
+        // Tela principal de alta visibilidade com quatro câmeras desligadas
+        const tvBody = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.74, 2.24),
+            new THREE.MeshBasicMaterial({ map: megaCamerasTex })
+        );
+        tvBody.position.set(0, 0.06, 0.15);
+
+        // Pequenos indicadores luminosos no console inferior da TV
+        const tvLedRed = new THREE.Mesh(
+            new THREE.BoxGeometry(0.12, 0.05, 0.03),
+            new THREE.MeshBasicMaterial({ color: 0xff4b6e })
+        );
+        tvLedRed.position.set(-1.15, -1.28, 0.235);
+        const tvLedCyan = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.05, 0.03),
+            new THREE.MeshBasicMaterial({ color: 0x6be8ff })
+        );
+        tvLedCyan.position.set(-0.85, -1.28, 0.235);
+
+        tvGroup.add(tvBackFrame, tvTopBezel, tvBottomConsole, tvBody, tvLedRed, tvLedCyan);
+
+        // Dois braços robustos, mais afastados e compridos, apoiados diretamente no chão
+        const armTopMat = new THREE.MeshBasicMaterial({ color: 0x9eb3ba });
+        const armSideMat = new THREE.MeshBasicMaterial({ color: 0x4b5e66 });
+        const armBaseMat = new THREE.MeshBasicMaterial({ color: 0x36444a });
+
+        // Braço esquerdo robusto apoiado diretamente no chão (Y: -1.65 em relação ao tvGroup em Y: 1.65)
+        const leftArmGroup = new THREE.Group();
+        leftArmGroup.position.set(-1.38, 0, 0.04);
+
+        const leftArmColumn = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.92, 2.05), armSideMat);
+        leftArmColumn.position.set(0, -1.19, 0.96);
+        const leftArmTop = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.12, 2.12), armTopMat);
+        leftArmTop.position.set(0, -0.76, 0.96);
+        const leftArmFoot = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 2.16), armBaseMat);
+        leftArmFoot.position.set(0, -1.58, 0.96);
+
+        leftArmGroup.add(leftArmColumn, leftArmTop, leftArmFoot);
+        tvGroup.add(leftArmGroup);
+
+        // Braço direito robusto apoiado diretamente no chão
+        const rightArmGroup = new THREE.Group();
+        rightArmGroup.position.set(1.38, 0, 0.04);
+
+        const rightArmColumn = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.92, 2.05), armSideMat);
+        rightArmColumn.position.set(0, -1.19, 0.96);
+        const rightArmTop = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.12, 2.12), armTopMat);
+        rightArmTop.position.set(0, -0.76, 0.96);
+        const rightArmFoot = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 2.16), armBaseMat);
+        rightArmFoot.position.set(0, -1.58, 0.96);
+
+        rightArmGroup.add(rightArmColumn, rightArmTop, rightArmFoot);
+        tvGroup.add(rightArmGroup);
+
+        tvGroup.add(leftArmGroup, rightArmGroup);
+
+        this.scene.add(tvGroup);
+        // Colisão apenas na carcaça traseira do megacomputador para permitir entrar entre/nos braços
+        this.solidObstacles.push({ minX: -7.2, maxX: -4.0, minZ: -5.0, maxZ: -4.45 });
+
+        // Tornar o megacomputador interagível ao mirar nele ou aproximar-se
+        this.interactables.push({
+            id: 'MEGA_COMPUTER',
+            pos: new THREE.Vector3(-5.6, 1.5, -3.5),
+            aimTarget: new THREE.Vector3(-5.6, 1.65, -4.65),
+            aimRadius: 1.45,
+            radius: 3.8,
+            prompt: 'Pressione [E] para acessar o megacomputador',
+            onInteract: () => this.openMegaComputerCamera()
+        });
+
+        // Porta de banheiro azul bem à direita na parede norte (onde fica o megacomputador)
+        const bathroomDoorGroup = new THREE.Group();
+        bathroomDoorGroup.position.set(4.85, 1.45, -4.93);
+
+        const bathroomDoorFrame = new THREE.Mesh(
+            new THREE.BoxGeometry(2.15, 2.98, 0.14),
+            new THREE.MeshBasicMaterial({ color: 0x4da1ff })
+        );
+        const bathroomDoorLeaf = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.92, 2.84),
+            new THREE.MeshBasicMaterial({ map: PixelTextureFactory.createBathroomDoorTexture() })
+        );
+        bathroomDoorLeaf.position.set(0, 0, 0.08);
+
+        bathroomDoorGroup.add(bathroomDoorFrame, bathroomDoorLeaf);
+        this.scene.add(bathroomDoorGroup);
+        this.solidObstacles.push({ minX: 3.75, maxX: 5.95, minZ: -5.05, maxZ: -4.65 });
+
+        // Placa interativa à esquerda da porta do banheiro
+        const signGroup = new THREE.Group();
+        signGroup.position.set(3.35, 1.85, -4.94);
+
+        const signFrame = new THREE.Mesh(
+            new THREE.BoxGeometry(0.68, 0.42, 0.08),
+            new THREE.MeshBasicMaterial({ color: 0x2f3d42 })
+        );
+        const signFace = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.56, 0.3),
+            new THREE.MeshBasicMaterial({ color: 0xd9f2ff })
+        );
+        signFace.position.set(0, 0, 0.045);
+
+        const signLineTop = new THREE.Mesh(
+            new THREE.BoxGeometry(0.4, 0.035, 0.02),
+            new THREE.MeshBasicMaterial({ color: 0x183446 })
+        );
+        signLineTop.position.set(0, 0.04, 0.052);
+
+        const signLineBottom = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 0.035, 0.02),
+            new THREE.MeshBasicMaterial({ color: 0x183446 })
+        );
+        signLineBottom.position.set(0, -0.04, 0.052);
+
+        signGroup.add(signFrame, signFace, signLineTop, signLineBottom);
+        this.scene.add(signGroup);
+
+        // Placa do banheiro exige mira direta do cursor sobre a placa
+        this.interactables.push({
+            id: 'BATHROOM_SIGN',
+            pos: new THREE.Vector3(3.35, 1.4, -4.1),
+            aimTarget: new THREE.Vector3(3.35, 1.85, -4.92),
+            aimRadius: 0.55,
+            radius: 3.2,
+            prompt: 'Pressione [E] para ler a placa',
+            onInteract: () => this.triggerBathroomSignDialogue()
+        });
+
+        // Mesa de pesquisa e monitores da Dra. Alphys (deslocada um pouco para a direita: X = -0.35)
+        const deskGroup = new THREE.Group();
+        deskGroup.position.set(-0.35, 0, -2.8);
+
+        const deskTopMat = new THREE.MeshBasicMaterial({ color: 0xa8521e });
+        const deskTrimMat = new THREE.MeshBasicMaterial({ color: 0x6b2f0c });
+        const deskLegMat = new THREE.MeshBasicMaterial({ color: 0x542409 });
+
+        // Tampo principal da mesa com borda escurecida
+        const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.14, 1.48), deskTopMat);
+        deskTop.position.set(0, 0.74, 0);
+        deskGroup.add(deskTop);
+
+        const deskEdgeFront = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.05, 0.05), deskTrimMat);
+        deskEdgeFront.position.set(0, 0.67, 0.74);
+        deskGroup.add(deskEdgeFront);
+
+        // Quatro pés estruturais da mesa
+        const legOffsets = [
+            [-1.12, 0.34, -0.6],
+            [1.12, 0.34, -0.6],
+            [-1.12, 0.34, 0.6],
+            [1.12, 0.34, 0.6]
+        ];
+        legOffsets.forEach(([lx, ly, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.68, 0.14), deskLegMat);
+            leg.position.set(lx, ly, lz);
+            deskGroup.add(leg);
+        });
+
+        // Cadeiras de madeira ao redor da mesa
+        const chairMat = new THREE.MeshBasicMaterial({ color: 0x8f4318 });
+        const chairLegMat = new THREE.MeshBasicMaterial({ color: 0x542409 });
+
+        const chairSeatLeft = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.1, 0.72), chairMat);
+        chairSeatLeft.position.set(-1.65, 0.52, 0.15);
+        const chairBackLeft = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.64, 0.72), chairMat);
+        chairBackLeft.position.set(-1.95, 0.86, 0.15);
+        deskGroup.add(chairSeatLeft, chairBackLeft);
+
+        // Quatro pernas da cadeira esquerda
+        const leftChairLegs = [
+            [-1.92, 0.24, -0.14],
+            [-1.38, 0.24, -0.14],
+            [-1.92, 0.24, 0.44],
+            [-1.38, 0.24, 0.44]
+        ];
+        leftChairLegs.forEach(([cx, cy, cz]) => {
+            const cLeg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.48, 0.09), chairLegMat);
+            cLeg.position.set(cx, cy, cz);
+            deskGroup.add(cLeg);
+        });
+
+        const chairSeatRight = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.1, 0.72), chairMat);
+        chairSeatRight.position.set(1.62, 0.52, -0.1);
+        const chairBackRight = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.64, 0.72), chairMat);
+        chairBackRight.position.set(1.92, 0.86, -0.1);
+        deskGroup.add(chairSeatRight, chairBackRight);
+
+        // Quatro pernas da cadeira direita
+        const rightChairLegs = [
+            [1.35, 0.24, -0.39],
+            [1.89, 0.24, -0.39],
+            [1.35, 0.24, 0.19],
+            [1.89, 0.24, 0.19]
+        ];
+        rightChairLegs.forEach(([cx, cy, cz]) => {
+            const cLeg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.48, 0.09), chairLegMat);
+            cLeg.position.set(cx, cy, cz);
+            deskGroup.add(cLeg);
+        });
+
+        // Anotações e teclado sobre o tampo da mesa
+        const paperMat = new THREE.MeshBasicMaterial({ color: 0xf7f9fc });
+        const noteSheet1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.24), paperMat);
+        noteSheet1.position.set(0.35, 0.82, 0.12);
+        noteSheet1.rotation.y = 0.18;
+        deskGroup.add(noteSheet1);
+
+        const noteSheet2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.22), paperMat);
+        noteSheet2.position.set(0.75, 0.82, -0.16);
+        noteSheet2.rotation.y = -0.25;
+        deskGroup.add(noteSheet2);
+
+        const keyboardMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.56, 0.04, 0.2),
+            new THREE.MeshBasicMaterial({ color: 0x2f383d })
+        );
+        keyboardMesh.position.set(-0.3, 0.83, 0.22);
+        deskGroup.add(keyboardMesh);
+
+        this.scene.add(deskGroup);
+        this.solidObstacles.push({ minX: -1.75, maxX: 1.05, minZ: -3.7, maxZ: -1.9 });
+        // Colisão sólida nas duas cadeiras ao redor da mesa (centro da mesa em X: -0.35, Z: -2.8)
+        this.solidObstacles.push({ minX: -2.4, maxX: -1.5, minZ: -3.05, maxZ: -2.25 });
+        this.solidObstacles.push({ minX: 0.8, maxX: 1.7, minZ: -3.3, maxZ: -2.5 });
+
+        // Computador detalhado sobre a mesa (suporte, base, moldura e unidade ao lado)
+        const pcGroup = new THREE.Group();
+        pcGroup.position.set(-0.65, 0.81, -2.92);
+
+        const pcBaseMat = new THREE.MeshBasicMaterial({ color: 0x2f3b40 });
+        const pcNeckMat = new THREE.MeshBasicMaterial({ color: 0x495b63 });
+        const pcBezelMat = new THREE.MeshBasicMaterial({ color: 0x3d4e54 });
+
+        // Base larga e pescoço de sustentação do monitor
+        const pcBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.3), pcBaseMat);
+        pcBase.position.set(0, 0.02, 0.03);
+        const pcNeck = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.1), pcNeckMat);
+        pcNeck.position.set(0, 0.1, -0.02);
+        pcGroup.add(pcBase, pcNeck);
+
+        // Moldura externa e tela do monitor
+        const pcBezel = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.64, 0.12), pcBezelMat);
+        pcBezel.position.set(0, 0.45, 0);
+        const pcScreen = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.72, 0.52),
+            new THREE.MeshBasicMaterial({ map: monitorTex })
+        );
+        pcScreen.position.set(0, 0.45, 0.065);
+        pcGroup.add(pcBezel, pcScreen);
+
+        // Gabinete / CPU compacto ao lado esquerdo do monitor na mesa
+        const pcTower = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.56, 0.44), pcBezelMat);
+        pcTower.position.set(-0.62, 0.28, 0.04);
+        const pcTowerLed = new THREE.Mesh(
+            new THREE.BoxGeometry(0.04, 0.04, 0.02),
+            new THREE.MeshBasicMaterial({ color: 0x4bff88 })
+        );
+        pcTowerLed.position.set(-0.54, 0.48, 0.27);
+        pcGroup.add(pcTower, pcTowerLed);
+
+        this.scene.add(pcGroup);
+
+        // Modelo 3D estilizado da Dra. Alphys no laboratório (inspirado nas referências 3D)
+        this.alphysGroup = this.createAlphys3DModel();
+        this.alphysGroup.position.set(1.85, 0, -1.35);
+        this.alphysGroup.rotation.y = this.alphysDefaultYaw;
+        this.scene.add(this.alphysGroup);
+
+        this.solidObstacles.push({ minX: 1.35, maxX: 2.35, minZ: -1.85, maxZ: -0.85 });
+        this.interactables.push({
+            id: 'DR_ALPHYS',
+            pos: new THREE.Vector3(1.85, 1.0, -1.35),
+            aimTarget: new THREE.Vector3(1.85, 1.35, -1.35),
+            aimRadius: 0.95,
+            radius: 3.4,
+            prompt: 'Pressione [E] para falar com Alphys',
+            onInteract: () => this.triggerAlphysDialogue()
+        });
+
+        // Passarela de Hotland, abismo de lava, penhascos e entrada do CORE
+        const rockTex = PixelTextureFactory.createHotlandRockTexture(8, 2);
+        const bridgeTex = PixelTextureFactory.createHotlandBridgeTexture(2, 12);
+        const lavaTex = PixelTextureFactory.createLavaTexture(34, 34);
+
+        const hotlandBridge = new THREE.Mesh(
+            new THREE.BoxGeometry(26.1, 0.35, 2.8),
+            new THREE.MeshBasicMaterial({ map: bridgeTex })
+        );
+        hotlandBridge.position.set(21.05, -0.175, 0);
+        this.scene.add(hotlandBridge);
+
+        this.lavaMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(140, 140),
+            new THREE.MeshBasicMaterial({ map: lavaTex })
+        );
+        this.lavaMesh.rotation.x = -Math.PI / 2;
+        this.lavaMesh.position.set(45, -7.5, 0);
+        this.scene.add(this.lavaMesh);
+
+        // Extensões adicionais de lava cobrindo maiores distâncias ao redor do CORE
+        const coreLavaTex = PixelTextureFactory.createLavaTexture(28, 28);
+        this.coreLavaMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(130, 130),
+            new THREE.MeshBasicMaterial({ map: coreLavaTex })
+        );
+        this.coreLavaMesh.rotation.x = -Math.PI / 2;
+        this.coreLavaMesh.position.set(78, -8.2, 0);
+        this.scene.add(this.coreLavaMesh);
+
+        const cliffNorth = new THREE.Mesh(
+            new THREE.BoxGeometry(30, 14, 4),
+            new THREE.MeshBasicMaterial({ map: rockTex })
+        );
+        cliffNorth.position.set(21, -2, -13);
+        this.scene.add(cliffNorth);
+
+        const cliffSouth = new THREE.Mesh(
+            new THREE.BoxGeometry(30, 14, 4),
+            new THREE.MeshBasicMaterial({ map: rockTex })
+        );
+        cliffSouth.position.set(21, -2, 13);
+        this.scene.add(cliffSouth);
+
+        // Torres industriais e tubulações de vapor ao longo de Hotland
+        const coreWallTex = PixelTextureFactory.createCoreWallTexture(2, 3);
+        for (let x = 13; x <= 29; x += 8) {
+            const towerN = new THREE.Mesh(
+                new THREE.BoxGeometry(2.5, 28, 2.5),
+                new THREE.MeshBasicMaterial({ map: coreWallTex })
+            );
+            towerN.position.set(x, 4.0, -5.5);
+            this.scene.add(towerN);
+
+            const towerS = new THREE.Mesh(
+                new THREE.BoxGeometry(2.5, 28, 2.5),
+                new THREE.MeshBasicMaterial({ map: coreWallTex })
+            );
+            towerS.position.set(x, 4.0, 5.5);
+            this.scene.add(towerS);
+        }
+
+        // Grande Fachada Monumental de Entrada do CORE em X = 34 (Ref: image_9f6834.png)
+        const coreFacadeTex = PixelTextureFactory.createCoreWallTexture(3, 3);
+        const facadeLeft = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, 26, 7),
+            new THREE.MeshBasicMaterial({ map: coreFacadeTex })
+        );
+        facadeLeft.position.set(34, 3.5, -5.3);
+        this.scene.add(facadeLeft);
+
+        const facadeRight = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, 26, 7),
+            new THREE.MeshBasicMaterial({ map: coreFacadeTex })
+        );
+        facadeRight.position.set(34, 3.5, 5.3);
+        this.scene.add(facadeRight);
+
+        const facadeArch = new THREE.Mesh(
+            new THREE.BoxGeometry(2.4, 8, 4.2),
+            new THREE.MeshBasicMaterial({ map: coreFacadeTex })
+        );
+        facadeArch.position.set(34, 7.6, 0);
+        this.scene.add(facadeArch);
+
+        // Pilares estruturais do CORE ao redor da câmara do reator, afundados na lava
+        const corePillarCoords = [
+            [40, -5.5], [40, 5.5],
+            [48, -5.5], [48, 5.5],
+            [56, -5.8], [56, 5.8],
+            [63, -6.5], [63, 6.5]
+        ];
+        corePillarCoords.forEach(([px, pz]) => {
+            const pillar = new THREE.Mesh(
+                new THREE.BoxGeometry(2.6, 30, 2.6),
+                new THREE.MeshBasicMaterial({ map: coreFacadeTex })
+            );
+            pillar.position.set(px, 4.5, pz);
+            this.scene.add(pillar);
+        });
+
+        // ====================================================================
+        // ATO 2: INTERIOR DO CORE E O POÇO DO REATOR (X: 34 até 58)
+        // ====================================================================
+        const coreFloorTex = PixelTextureFactory.createCoreFloorTexture(12, 2);
+        const coreCorridorFloor = new THREE.Mesh(
+            new THREE.BoxGeometry(20.2, 0.3, 4.4),
+            new THREE.MeshBasicMaterial({ map: coreFloorTex })
+        );
+        coreCorridorFloor.position.set(44, -0.15, 0);
+        this.scene.add(coreCorridorFloor);
+
+        // Paredes tecnológicas escuras do corredor do CORE
+        const coreWallNorth = new THREE.Mesh(
+            new THREE.PlaneGeometry(20, 6.5),
+            new THREE.MeshBasicMaterial({ map: PixelTextureFactory.createCoreWallTexture(5, 2) })
+        );
+        coreWallNorth.position.set(44, 3.25, -2.2);
+        this.scene.add(coreWallNorth);
+
+        const coreWallSouth = new THREE.Mesh(
+            new THREE.PlaneGeometry(20, 6.5),
+            new THREE.MeshBasicMaterial({ map: PixelTextureFactory.createCoreWallTexture(5, 2) })
+        );
+        coreWallSouth.rotation.y = Math.PI;
+        coreWallSouth.position.set(44, 3.25, 2.2);
+        this.scene.add(coreWallSouth);
+
+        const coreCeiling = new THREE.Mesh(
+            new THREE.PlaneGeometry(20, 4.4),
+            new THREE.MeshBasicMaterial({ map: PixelTextureFactory.createCoreWallTexture(5, 2) })
+        );
+        coreCeiling.rotation.x = Math.PI / 2;
+        coreCeiling.position.set(44, 6.5, 0);
+        this.scene.add(coreCeiling);
+
+        // Câmara Aberta do Poço do Reator (X: 54 até 64)
+        // Passarela central instável sobre o abismo profundo do CORE
+        this.unstableGrate = new THREE.Mesh(
+            new THREE.BoxGeometry(4.2, 0.15, 2.4),
+            new THREE.MeshBasicMaterial({ map: PixelTextureFactory.createCoreFloorTexture(2, 2) })
+        );
+        this.unstableGrate.position.set(56.1, -0.05, 0);
+        this.scene.add(this.unstableGrate);
+
+        // Núcleo / Reator Central do CORE girando na frente do poço (X = 63)
+        this.coreReactorGroup = new THREE.Group();
+        this.coreReactorGroup.position.set(63, 1.5, 0);
+
+        const coreSphere = new THREE.Mesh(
+            new THREE.OctahedronGeometry(1.6, 1),
+            new THREE.MeshBasicMaterial({ color: 0xff2233, wireframe: true })
+        );
+        const coreInner = new THREE.Mesh(
+            new THREE.OctahedronGeometry(1.0, 0),
+            new THREE.MeshBasicMaterial({ color: 0xffaa00 })
+        );
+        const coreRing1 = new THREE.Mesh(
+            new THREE.TorusGeometry(2.4, 0.12, 6, 16),
+            new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+        );
+        const coreRing2 = new THREE.Mesh(
+            new THREE.TorusGeometry(3.0, 0.14, 6, 16),
+            new THREE.MeshBasicMaterial({ color: 0xff1e27 })
+        );
+        coreRing2.rotation.x = Math.PI / 2;
+
+        this.coreReactorGroup.add(coreSphere, coreInner, coreRing1, coreRing2);
+        this.scene.add(this.coreReactorGroup);
+
+        // Interação de inspeção na beirada do reator
+        this.interactables.push({
+            id: 'CORE_REACTOR',
+            pos: new THREE.Vector3(56.8, 1.2, 0),
+            radius: 3.4,
+            prompt: 'Pressione [E] para inspecionar o reator',
+            onInteract: () => this.triggerCoreAccident()
+        });
+
+        // Adiciona zona caminhável da passarela de Hotland e CORE (será desbloqueada após falar com Alphys)
+        this.hotlandCoreZone = { minX: 7.4, maxX: 57.5, minZ: -1.35, maxZ: 1.35 };
+        this.walkableZones.push(this.hotlandCoreZone);
+    }
+
+    /**
+     * Constrói o modelo 3D da Dra. Alphys em estética low-poly pixelada
+     */
+    createAlphys3DModel() {
+        const group = new THREE.Group();
+
+        const skinMat = new THREE.MeshBasicMaterial({ color: 0xffd400 });
+        const skinDarkMat = new THREE.MeshBasicMaterial({ color: 0xd9a300 });
+        const coatMat = new THREE.MeshBasicMaterial({ color: 0xf2f2f2 });
+        const coatShadeMat = new THREE.MeshBasicMaterial({ color: 0xd4d4d4 });
+        const darkTrimMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+        const lensMat = new THREE.MeshBasicMaterial({ color: 0xe6e8eb });
+
+        // Pernas e pés amarelos com traços nos dedos
+        [-0.17, 0.17].forEach((lx) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.28), skinMat);
+            leg.position.set(lx, 0.17, 0);
+            group.add(leg);
+
+            [-0.07, 0.0, 0.07].forEach((tx) => {
+                const toeLine = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.11, 0.02), darkTrimMat);
+                toeLine.position.set(lx + tx, 0.055, 0.145);
+                group.add(toeLine);
+            });
+        });
+
+        // Cauda amarela curvada para trás e para o lado
+        const tailBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.36), skinDarkMat);
+        tailBase.position.set(-0.18, 0.44, -0.24);
+        tailBase.rotation.set(-0.22, 0.35, 0.15);
+        const tailTip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 5), skinMat);
+        tailTip.position.set(-0.28, 0.36, -0.48);
+        tailTip.rotation.set(-1.15, 0, -0.35);
+        group.add(tailBase, tailTip);
+
+        // Jaleco branco principal, gola, faixa frontal escura e bolsos
+        const coatTorso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.78, 0.56), coatMat);
+        coatTorso.position.set(0, 0.68, 0);
+        const coatBackPad = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.64, 0.1), coatShadeMat);
+        coatBackPad.position.set(0, 0.68, -0.26);
+        const collar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.38), coatShadeMat);
+        collar.position.set(0, 1.12, 0.02);
+        const frontPlacket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.03), darkTrimMat);
+        frontPlacket.position.set(0, 0.68, 0.285);
+
+        [-0.22, 0.22].forEach((px) => {
+            const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.03), coatShadeMat);
+            pocket.position.set(px, 0.45, 0.285);
+            group.add(pocket);
+        });
+        group.add(coatTorso, coatBackPad, collar, frontPlacket);
+
+        // Braços e mãos nervosas unidas à frente
+        [-0.44, 0.44].forEach((ax, idx) => {
+            const sign = idx === 0 ? 1 : -1;
+            const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.24), coatMat);
+            sleeve.position.set(ax + sign * 0.04, 0.82, 0.08);
+            sleeve.rotation.set(-0.45, 0, sign * 0.28);
+
+            const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.08, 0.25), darkTrimMat);
+            cuff.position.set(ax + sign * 0.12, 0.66, 0.18);
+            cuff.rotation.set(-0.45, 0, sign * 0.28);
+
+            const hand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.18), skinMat);
+            hand.position.set(sign * 0.12, 0.62, 0.28);
+
+            group.add(sleeve, cuff, hand);
+        });
+
+        // Cabeça amarela, espinhos, focinho, óculos grandes e dentes
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.38, 0.04);
+
+        const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.48, 0.52), skinMat);
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.2, 0.2), skinMat);
+        snout.position.set(0, -0.06, 0.28);
+
+        // Espinhos no topo e atrás da cabeça
+        const spikeTop1 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 4), skinMat);
+        spikeTop1.position.set(-0.08, 0.34, 0.02);
+        spikeTop1.rotation.z = 0.22;
+        const spikeTop2 = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 4), skinMat);
+        spikeTop2.position.set(0.14, 0.3, -0.05);
+        spikeTop2.rotation.z = -0.25;
+        const spikeBack = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 4), skinMat);
+        spikeBack.position.set(0, 0.14, -0.32);
+        spikeBack.rotation.x = -1.15;
+
+        // Óculos grandes brancos com borda e pupilas
+        [-0.17, 0.17].forEach((ox) => {
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.08), darkTrimMat);
+            frame.position.set(ox, 0.06, 0.27);
+            const lens = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.09), lensMat);
+            lens.position.set(ox, 0.06, 0.275);
+            const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.1), darkTrimMat);
+            pupil.position.set(ox, 0.05, 0.28);
+            headGroup.add(frame, lens, pupil);
+        });
+
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.08), darkTrimMat);
+        bridge.position.set(0, 0.06, 0.27);
+
+        // Narinas, boca e dois dentes centrais
+        [-0.08, 0.08].forEach((nx) => {
+            const nostril = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.02), darkTrimMat);
+            nostril.position.set(nx, -0.01, 0.385);
+            headGroup.add(nostril);
+        });
+
+        const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.02), darkTrimMat);
+        mouthLine.position.set(0, -0.1, 0.385);
+
+        [-0.045, 0.045].forEach((dx) => {
+            const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.08, 0.03), lensMat);
+            tooth.position.set(dx, -0.13, 0.385);
+            const toothBorder = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.09, 0.02), darkTrimMat);
+            toothBorder.position.set(dx, -0.13, 0.382);
+            headGroup.add(toothBorder, tooth);
+        });
+
+        headGroup.add(headBox, snout, spikeTop1, spikeTop2, spikeBack, bridge, mouthLine);
+        group.add(headGroup);
+
+        return group;
+    }
+
+    /**
+     * Constrói o modelo 3D de Frisk baseado na imagem de referência (cabelo castanho
+     * com franja serrilhada, rosto amarelo com olhos fechados e boca pequena, camisa azul
+     * com duas listras magenta, shorts azuis e botas castanhas).
+     */
+    createFrisk3DModel() {
+        const group = new THREE.Group();
+
+        const skinMat = new THREE.MeshBasicMaterial({ color: 0xffd014 });
+        const hairMat = new THREE.MeshBasicMaterial({ color: 0x3b1207 });
+        const shirtMat = new THREE.MeshBasicMaterial({ color: 0x5c9ce6 });
+        const stripeMat = new THREE.MeshBasicMaterial({ color: 0xe622d8 });
+        const shortsMat = new THREE.MeshBasicMaterial({ color: 0x5692d8 });
+        const bootMat = new THREE.MeshBasicMaterial({ color: 0x381106 });
+        const eyeMouthMat = new THREE.MeshBasicMaterial({ color: 0x090604 });
+
+        // Botas castanhas apoiadas no chão (Y = 0)
+        const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.26), bootMat);
+        leftBoot.position.set(-0.14, 0.07, 0.02);
+        const rightBoot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.26), bootMat);
+        rightBoot.position.set(0.14, 0.07, 0.02);
+        group.add(leftBoot, rightBoot);
+
+        // Pernas / shorts azuis com pivô nos quadris para animação de caminhada
+        this.friskLeftLeg = new THREE.Group();
+        this.friskLeftLeg.position.set(-0.14, 0.44, 0);
+        const leftLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.24, 0.22), shortsMat);
+        leftLegMesh.position.set(0, -0.12, 0);
+        const leftSock = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.14), skinMat);
+        leftSock.position.set(0, -0.26, 0);
+        this.friskLeftLeg.add(leftLegMesh, leftSock);
+
+        this.friskRightLeg = new THREE.Group();
+        this.friskRightLeg.position.set(0.14, 0.44, 0);
+        const rightLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.24, 0.22), shortsMat);
+        rightLegMesh.position.set(0, -0.12, 0);
+        const rightSock = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.14), skinMat);
+        rightSock.position.set(0, -0.26, 0);
+        this.friskRightLeg.add(rightLegMesh, rightSock);
+
+        group.add(this.friskLeftLeg, this.friskRightLeg);
+
+        // Tronco: camisa azul clara com gola castanha e duas listras magenta
+        const torsoGroup = new THREE.Group();
+        torsoGroup.position.set(0, 0.64, 0);
+
+        const shirtBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.3), shirtMat);
+        const collarRing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.24), hairMat);
+        collarRing.position.set(0, 0.21, 0);
+
+        const stripeTop = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.065, 0.31), stripeMat);
+        stripeTop.position.set(0, -0.02, 0);
+
+        const stripeBottom = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.065, 0.31), stripeMat);
+        stripeBottom.position.set(0, -0.12, 0);
+
+        torsoGroup.add(shirtBody, collarRing, stripeTop, stripeBottom);
+        group.add(torsoGroup);
+
+        // Braços com mangas azuis e mãos amarelas
+        this.friskLeftArm = new THREE.Group();
+        this.friskLeftArm.position.set(-0.29, 0.8, 0);
+        const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.26, 0.16), shirtMat);
+        leftSleeve.position.set(0, -0.12, 0);
+        const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.14), skinMat);
+        leftHand.position.set(0, -0.29, 0.02);
+        this.friskLeftArm.add(leftSleeve, leftHand);
+
+        this.friskRightArm = new THREE.Group();
+        this.friskRightArm.position.set(0.29, 0.8, 0);
+        const rightSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.26, 0.16), shirtMat);
+        rightSleeve.position.set(0, -0.12, 0);
+        const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.14), skinMat);
+        rightHand.position.set(0, -0.29, 0.02);
+        this.friskRightArm.add(rightSleeve, rightHand);
+
+        group.add(this.friskLeftArm, this.friskRightArm);
+
+        // Pescoço e cabeça grande amarela com cabelo castanho
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.14, 0);
+
+        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.16), skinMat);
+        neck.position.set(0, -0.26, 0);
+
+        const faceMesh = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.52, 0.52), skinMat);
+        faceMesh.position.set(0, 0.02, 0);
+
+        // Cabelo castanho cobrindo topo, laterais e parte de trás
+        const hairCrown = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.24, 0.62), hairMat);
+        hairCrown.position.set(0, 0.26, -0.02);
+
+        const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 0.2), hairMat);
+        hairBack.position.set(0, 0.02, -0.24);
+
+        const hairSideLeft = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.52), hairMat);
+        hairSideLeft.position.set(-0.32, 0.0, -0.02);
+
+        const hairSideRight = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.52), hairMat);
+        hairSideRight.position.set(0.32, 0.0, -0.02);
+
+        // Franja serrilhada na testa (+Z)
+        const bangPositions = [-0.22, -0.11, 0, 0.11, 0.22];
+        bangPositions.forEach((bx, idx) => {
+            const bangHeight = idx % 2 === 0 ? 0.14 : 0.09;
+            const bang = new THREE.Mesh(new THREE.BoxGeometry(0.1, bangHeight, 0.05), hairMat);
+            bang.position.set(bx, 0.18 - bangHeight * 0.5, 0.265);
+            headGroup.add(bang);
+        });
+
+        // Olhos fechados (- -) e boca pequena central
+        const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.032, 0.02), eyeMouthMat);
+        leftEye.position.set(-0.15, 0.01, 0.265);
+
+        const rightEye = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.032, 0.02), eyeMouthMat);
+        rightEye.position.set(0.15, 0.01, 0.265);
+
+        const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.032, 0.02), eyeMouthMat);
+        mouth.position.set(0, -0.1, 0.265);
+
+        headGroup.add(neck, faceMesh, hairCrown, hairBack, hairSideLeft, hairSideRight, leftEye, rightEye, mouth);
+        group.add(headGroup);
+
+        return group;
+    }
+
+    /**
+     * Constrói o Ato 3: A Sala em "T" (Room_water_redacted / Mystery Man Room)
+     * Completamente preta ao redor, chão totalmente branco brilhante em formato de "T"
+     * com a haste vertical inferior um pouco mais curta.
+     */
+    buildAct3TRoom() {
+        while (this.scene.children.length > 0) {
+            this.scene.remove(this.scene.children[0]);
+        }
+        this.walkableZones = [];
+        this.solidObstacles = [];
+        this.interactables = [];
+
+        // Breu absoluto e neblina preta
+        this.scene.background = new THREE.Color(0x000000);
+        this.scene.fog = new THREE.FogExp2(0x000000, 0.045);
+
+        const pureWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+        // Parte Superior do "T" (Barra Horizontal): X de -5.5 a +5.5 (largura 11), Z de -3.2 a +1.2 (profundidade 4.4)
+        const topBarMesh = new THREE.Mesh(new THREE.PlaneGeometry(11, 4.4), pureWhiteMat);
+        topBarMesh.rotation.x = -Math.PI / 2;
+        topBarMesh.position.set(0, 0, -1.0);
+        this.scene.add(topBarMesh);
+
+        // Haste Vertical Inferior do "T" (um pouco mais curta que um T normal):
+        // X de -1.45 a +1.45 (largura 2.9), Z de +1.2 a +5.8 (comprimento 4.6)
+        const stemMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 4.6), pureWhiteMat);
+        stemMesh.rotation.x = -Math.PI / 2;
+        stemMesh.position.set(0, 0, 3.5);
+        this.scene.add(stemMesh);
+
+        // Zonas caminháveis exatas da Sala em "T"
+        this.walkableZones.push({ minX: -5.2, maxX: 5.2, minZ: -2.9, maxZ: 1.1 });
+        this.walkableZones.push({ minX: -1.2, maxX: 1.2, minZ: 1.0, maxZ: 5.5 });
+
+        // Posiciona W.D. Gaster na parte superior da barra horizontal do "T", olhando para a haste inferior (+Z)
+        this.player.pos.set(0, 1.65, -1.4);
+        this.player.yaw = Math.PI; // Olhando para +Z (em direção à haste inferior do T)
+        this.player.pitch = -0.05;
+
+        // Cria o modelo 3D de Frisk na ponta inferior da haste do "T" (Z = 5.4)
+        this.friskGroup = this.createFrisk3DModel();
+        this.friskGroup.position.set(0, 0, 5.4);
+        this.scene.add(this.friskGroup);
+
+        this.currentAct = 'ACT3_TROOM';
+        this.friskApproachStarted = true;
+        document.getElementById('act-hud').textContent = '??? - SALA [REDACTED]';
+
+        // Silêncio opressor (desliga qualquer zumbido do CORE)
+        this.audio.setAmbientLevel(0.0, 1.0);
+    }
+
+    /**
+     * Inicia o Diálogo Clássico de Undertale com a Dra. Alphys
+     */
+    triggerAlphysDialogue() {
+        if (this.isDialogueOpen) return;
+
+        // Faz a Dra. Alphys virar para olhar em direção ao jogador durante a conversa
+        if (this.alphysGroup) {
+            const dx = this.player.pos.x - this.alphysGroup.position.x;
+            const dz = this.player.pos.z - this.alphysGroup.position.z;
+            this.alphysTargetYaw = Math.atan2(dx, dz);
+        }
+
+        const lines = this.talkedToAlphys
+            ? [
+                { speaker: 'GASTER', portrait: this.gasterCanvas, text: '* Parabéns pelo ótimo trabalho nas pesquisas sobre a determinação.' },
+                { speaker: 'ALPHYS', portrait: this.alphysCanvas, text: '* O-obrigada, Dr. Gaster... f-fico muito feliz que tenha gostado!' }
+            ]
+            : [
+                { speaker: 'GASTER', portrait: this.gasterCanvas, text: '* Como está o avanço do projeto?' },
+                { speaker: 'ALPHYS', portrait: this.alphysCanvas, text: '* E-está tudo saindo como planejado, Dr. Gaster!' },
+                { speaker: 'GASTER', portrait: this.gasterCanvas, text: '* Excelente. Vou verificar o núcleo agora. Até breve.' }
+            ];
+
+        this.startDialogue(lines, () => {
+            // Retorna a Dra. Alphys para sua orientação original ao terminar o diálogo
+            this.alphysTargetYaw = this.alphysDefaultYaw;
+
+            if (!this.talkedToAlphys) {
+                this.talkedToAlphys = true;
+                this.labDoorOpenProgress = 0.01;
+                this.walkableZones.push(this.hotlandCoreZone);
+                this.audio.playFootstep('METAL');
+            }
+        });
+    }
+
+    /**
+     * Atualiza rotação realista da porta direita em torno das dobradiças e sua colisão
+     */
+    updateLabDoor(dt) {
+        if (!this.labDoorPivot || this.labDoorOpenProgress <= 0 || this.labDoorOpenProgress >= 1) return;
+
+        this.labDoorOpenProgress = Math.min(1, this.labDoorOpenProgress + dt * 1.65);
+        // Suavização ease-out para abertura mecânica realista
+        const eased = 1 - Math.pow(1 - this.labDoorOpenProgress, 3);
+        // Gira para fora em direção à passarela (+X) sem invadir a parede leste
+        this.labDoorPivot.rotation.y = -eased * (Math.PI * 0.48);
+
+        // Remove a colisão do vão assim que a porta abre o suficiente para passar
+        if (eased > 0.45 && this.labDoorObstacle) {
+            const idx = this.solidObstacles.indexOf(this.labDoorObstacle);
+            if (idx !== -1) this.solidObstacles.splice(idx, 1);
+            this.labDoorObstacle = null;
+        }
+
+        // Atualiza a colisão exata na posição atual do modelo da porta após abrir
+        if (this.labDoorOpenProgress >= 1) {
+            this.labDoorMesh.updateWorldMatrix(true, true);
+            const doorBox = new THREE.Box3().setFromObject(this.labDoorMesh);
+            const pad = 0.28;
+            if (!this.labDoorOpenedObstacle) {
+                this.labDoorOpenedObstacle = {
+                    minX: doorBox.min.x - pad,
+                    maxX: doorBox.max.x + pad,
+                    minZ: doorBox.min.z - pad,
+                    maxZ: doorBox.max.z + pad
+                };
+                this.solidObstacles.push(this.labDoorOpenedObstacle);
+            } else {
+                this.labDoorOpenedObstacle.minX = doorBox.min.x - pad;
+                this.labDoorOpenedObstacle.maxX = doorBox.max.x + pad;
+                this.labDoorOpenedObstacle.minZ = doorBox.min.z - pad;
+                this.labDoorOpenedObstacle.maxZ = doorBox.max.z + pad;
+            }
+        }
+    }
+
+    /**
+     * Lê a placa ao lado da porta do banheiro
+     */
+    triggerBathroomSignDialogue() {
+        if (this.isDialogueOpen) return;
+        const lines = [
+            { speaker: 'W.D. GASTER', portrait: this.gasterCanvas, text: '* Está escrito banheiro, me parece um banheiro comum.' }
+        ];
+        this.startDialogue(lines, null);
+    }
+
+    /**
+     * Caixa de diálogo ao tentar abrir a porta esquerda trancada do Laboratório
+     */
+    triggerLockedDoorDialogue() {
+        if (this.isDialogueOpen) return;
+        this.audio.playFootstep('METAL');
+        const lines = [
+            { speaker: 'W.D. GASTER', portrait: this.gasterCanvas, text: '* Está trancada por dentro.' },
+            { speaker: 'W.D. GASTER', portrait: this.gasterCanvas, text: '* O acesso ao CORE fica pela saída leste.' }
+        ];
+        this.startDialogue(lines, null);
+    }
+
+    startDialogue(lines, onComplete) {
+        this.isDialogueOpen = true;
+        this.dialogueQueue = lines;
+        this.currentDialogueIndex = 0;
+        this.onDialogueComplete = onComplete;
+
+        const box = document.getElementById('dialogue-box');
+        box.style.display = 'flex';
+        document.getElementById('interact-prompt').style.display = 'none';
+
+        this.loadDialogueLine(0);
+    }
+
+    loadDialogueLine(index) {
+        const line = this.dialogueQueue[index];
+        document.getElementById('dialogue-speaker').textContent = line.speaker;
+        document.getElementById('dialogue-text').textContent = '';
+
+        // Desenha o retrato pixelado
+        const pCanvas = document.getElementById('dialogue-portrait');
+        const pCtx = pCanvas.getContext('2d');
+        pCtx.imageSmoothingEnabled = false;
+        pCtx.clearRect(0, 0, 48, 48);
+        pCtx.drawImage(line.portrait, 0, 0, 48, 48);
+
+        this.typewriterText = line.text;
+        this.typewriterIndex = 0;
+        this.typewriterTimer = 0;
+    }
+
+    /**
+     * Abre a câmera pixelada do megacomputador mostrando a entrada de Hotland,
+     * a ponte que liga Hotland a Waterfall e Sans criança brincando nela.
+     */
+    openMegaComputerCamera() {
+        if (this.isDialogueOpen || this.isCameraFeedOpen) return;
+        this.isCameraFeedOpen = true;
+        this.cameraFeedTime = 0;
+        document.getElementById('camera-feed-overlay').style.display = 'flex';
+        document.getElementById('interact-prompt').style.display = 'none';
+        this.audio.playVoiceBlip('SYSTEM');
+        this.renderMegaComputerCameraFeed();
+    }
+
+    closeMegaComputerCamera() {
+        if (!this.isCameraFeedOpen) return;
+        this.isCameraFeedOpen = false;
+        document.getElementById('camera-feed-overlay').style.display = 'none';
+        this.audio.playVoiceBlip('SYSTEM');
+    }
+
+    /**
+     * Desenha o feed pixelado da ponte entre Hotland e Waterfall com Sans criança brincando
+     */
+    renderMegaComputerCameraFeed() {
+        const camCanvas = document.getElementById('camera-feed-canvas');
+        if (!camCanvas) return;
+        const ctx = camCanvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+
+        const w = camCanvas.width;
+        const h = camCanvas.height;
+        const t = this.cameraFeedTime;
+
+        // Céu escuro da caverna subterrânea com brilho quente de Hotland à esquerda e azul de Waterfall à direita
+        ctx.fillStyle = '#090b12';
+        ctx.fillRect(0, 0, w, h);
+
+        // Gradiente pixelado horizontal: Hotland (alaranjado) -> transição -> Waterfall (azul profundo)
+        for (let x = 0; x < w; x += 4) {
+            const ratio = x / w;
+            ctx.fillStyle = ratio < 0.45 ? '#260d06' : (ratio < 0.65 ? '#12121d' : '#061626');
+            ctx.fillRect(x, 0, 4, h);
+        }
+
+        // Cristais brilhantes de Waterfall no lado direito e rochas quentes de Hotland no lado esquerdo
+        for (let i = 0; i < 6; i++) {
+            const cx = 168 + i * 11;
+            const cy = 24 + (i % 2) * 8;
+            ctx.fillStyle = '#1b5e8a';
+            ctx.fillRect(cx, cy, 5, 14);
+            ctx.fillStyle = '#6be8ff';
+            ctx.fillRect(cx + 1, cy + 2, 2, 8);
+        }
+        // Céu escuro da caverna subterrânea com brilho quente de Hotland
+        ctx.fillStyle = '#140704';
+        ctx.fillRect(0, 0, w, h);
+
+        // Gradiente pixelado quente ao fundo da entrada de Hotland
+        for (let x = 0; x < w; x += 4) {
+            ctx.fillStyle = x < w * 0.5 ? '#2b0d06' : '#3d1408';
+            ctx.fillRect(x, 0, 4, h);
+        }
+
+        // Rio de lava brilhante abaixo da ponte conectando os dois pedaços de terra de Hotland
+        ctx.fillStyle = '#c92a08';
+        ctx.fillRect(0, 86, w, 49);
+        ctx.fillStyle = '#ff6a00';
+        const lavaShift1 = Math.floor(Math.sin(t * 3) * 5);
+        ctx.fillRect(14 + lavaShift1, 95, 42, 5);
+        ctx.fillRect(156 - lavaShift1, 102, 44, 5);
+        ctx.fillStyle = '#ffe64b';
+        const lavaShift2 = Math.floor(Math.cos(t * 2.5) * 4);
+        ctx.fillRect(36 + lavaShift2, 110, 32, 4);
+        ctx.fillRect(140 - lavaShift2, 116, 36, 4);
+
+        // Dois pedaços de terra de Hotland (esquerda e direita)
+        ctx.fillStyle = '#5c1f0c';
+        ctx.fillRect(0, 66, 62, 26);
+        ctx.fillStyle = '#8f3614';
+        ctx.fillRect(0, 66, 60, 6);
+
+        ctx.fillStyle = '#5c1f0c';
+        ctx.fillRect(178, 66, 62, 26);
+        ctx.fillStyle = '#8f3614';
+        ctx.fillRect(180, 66, 60, 6);
+
+        // Ponte conectando os dois pedaços de terra de Hotland
+        ctx.fillStyle = '#693b19';
+        ctx.fillRect(58, 72, 124, 12);
+        ctx.fillStyle = '#a8642e';
+        ctx.fillRect(58, 72, 124, 4);
+        ctx.fillStyle = '#3b200d';
+        for (let px = 62; px < 178; px += 8) {
+            ctx.fillRect(px, 72, 2, 12);
+        }
+
+        // Sans criança brincando na ponte (pequeno, com moletom azul e shorts)
+        const hop = Math.abs(Math.sin(t * 4.2)) * 5;
+        const sansX = Math.floor(114 + Math.sin(t * 1.3) * 20);
+        const sansY = Math.floor(54 - hop);
+
+        // Cabeça branca arredondada de Sans criança
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sansX + 2, sansY, 10, 8);
+        ctx.fillRect(sansX + 1, sansY + 1, 12, 6);
+        // Olhos e sorriso simples
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(sansX + 4, sansY + 3, 2, 2);
+        ctx.fillRect(sansX + 8, sansY + 3, 2, 2);
+        ctx.fillRect(sansX + 4, sansY + 6, 6, 1);
+
+        // Moletom azul de Sans criança
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(sansX + 2, sansY + 8, 10, 6);
+        ctx.fillStyle = '#93c5fd';
+        ctx.fillRect(sansX + 6, sansY + 8, 2, 6);
+
+        // Shorts pretos e chinelos/pés
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(sansX + 3, sansY + 14, 8, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sansX + 3, sansY + 16, 3, 2);
+        ctx.fillRect(sansX + 8, sansY + 16, 3, 2);
+
+        // Bolinha/pedrinha com que ele brinca na ponte
+        const toyX = sansX + 16 + Math.floor(Math.cos(t * 4.2) * 3);
+        const toyY = 70 - Math.floor(Math.abs(Math.cos(t * 4.2)) * 4);
+        ctx.fillStyle = '#ffe64b';
+        ctx.fillRect(toyX, toyY, 3, 3);
+
+        // Scanlines sutis na tela da câmera
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+        for (let y = 0; y < h; y += 3) {
+            ctx.fillRect(0, y, w, 1);
+        }
+    }
+
+    advanceDialogue() {
+        if (!this.isDialogueOpen) return;
+
+        // Se ainda está digitando letra por letra, completa instantaneamente
+        if (this.typewriterIndex < this.typewriterText.length) {
+            this.typewriterIndex = this.typewriterText.length;
+            document.getElementById('dialogue-text').textContent = this.typewriterText;
+            return;
+        }
+
+        // Próxima linha ou fecha caixa
+        this.currentDialogueIndex++;
+        if (this.currentDialogueIndex < this.dialogueQueue.length) {
+            this.loadDialogueLine(this.currentDialogueIndex);
+        } else {
+            this.isDialogueOpen = false;
+            document.getElementById('dialogue-box').style.display = 'none';
+            if (this.onDialogueComplete) this.onDialogueComplete();
+        }
+    }
+
+    /**
+     * Ato 2 -> Queda no CORE
+     */
+    triggerCoreAccident() {
+        if (this.currentAct === 'FALLING' || this.currentAct === 'ACT3_TROOM') return;
+
+        this.currentAct = 'FALLING';
+        this.fallVelocity = 0;
+        this.fallTimer = 0;
+        this.shakeIntensity = 0.25;
+
+        document.getElementById('interact-prompt').style.display = 'none';
+        document.getElementById('act-hud').textContent = 'ERRO CRÍTICO // FALHA ESTRUTURAL';
+
+        // A grade metálica cede e despenca
+        if (this.unstableGrate) {
+            this.unstableGrate.rotation.z = -0.65;
+            this.unstableGrate.position.y = -1.2;
+        }
+
+        // Toca estalo metálico + distorção + vento da queda
+        this.audio.setAmbientLevel(0.0, 0.5);
+        this.audio.playCoreCollapseAndFall();
+    }
+
+    /**
+     * Encerramento final: Frisk chega bem perto -> Corte imediato para o preto + choro ecoado
+     */
+    triggerFinalEnding() {
+        if (this.endingTriggered) return;
+        this.endingTriggered = true;
+        this.currentAct = 'ENDING';
+
+        // Corte seco imediato para o preto absoluto
+        const blackout = document.getElementById('blackout-screen');
+        blackout.style.display = 'flex';
+        document.getElementById('crosshair').style.display = 'none';
+        document.getElementById('act-hud').style.display = 'none';
+
+        // Toca o som de choro melancólico e ecoado
+        this.audio.playMelancholicCryEnding();
+
+        // Libera ponteiro do mouse
+        if (document.pointerLockElement) {
+            document.exitPointerLock();
+        }
+
+        // Após o eco do choro, exibe sutilmente a mensagem misteriosa e opção de reiniciar
+        setTimeout(() => {
+            const wd = document.getElementById('wingdings-text');
+            wd.innerHTML = 'ENTRY NUMBER SEVENTEEN<br><span style="font-size:12px; color:#777;">DARK DARKER YET DARKER...</span>';
+            wd.style.opacity = '1';
+        }, 3200);
+
+        setTimeout(() => {
+            document.getElementById('restart-btn').style.display = 'inline-block';
+        }, 5200);
+    }
+
+    /**
+     * Verifica se a posição (x, z) é válida dentro das zonas caminháveis e fora de obstáculos
+     */
+    canMoveTo(x, z) {
+        // Verifica obstáculos sólidos
+        for (const obs of this.solidObstacles) {
+            if (x > obs.minX && x < obs.maxX && z > obs.minZ && z < obs.maxZ) {
+                return false;
+            }
+        }
+        // Verifica se está dentro de pelo menos uma zona caminhável
+        for (const zone of this.walkableZones) {
+            if (x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    update(dt) {
+        if (!this.isGameStarted) return;
+
+        if (this.isCameraFeedOpen) {
+            this.cameraFeedTime += dt;
+            this.renderMegaComputerCameraFeed();
+            return;
+        }
+
+        // Atualiza animação e colisão da porta direita do laboratório
+        this.updateLabDoor(dt);
+
+        // 1. Efeito máquina de escrever no diálogo de Undertale
+        if (this.isDialogueOpen && this.typewriterIndex < this.typewriterText.length) {
+            this.typewriterTimer += dt;
+            if (this.typewriterTimer >= 0.032) {
+                this.typewriterTimer = 0;
+                const char = this.typewriterText[this.typewriterIndex];
+                this.typewriterIndex++;
+                document.getElementById('dialogue-text').textContent = this.typewriterText.slice(0, this.typewriterIndex);
+
+                if (char !== ' ' && char !== '*') {
+                    const speaker = this.dialogueQueue[this.currentDialogueIndex].speaker;
+                    this.audio.playVoiceBlip(speaker);
+                }
+            }
+        }
+
+        // 2. Animação do Reator do CORE e Lava
+        if (this.coreReactorGroup) {
+            this.coreReactorGroup.children[0].rotation.y += dt * 1.4;
+            this.coreReactorGroup.children[1].rotation.x -= dt * 2.1;
+            this.coreReactorGroup.children[2].rotation.z += dt * 1.8;
+            this.coreReactorGroup.children[3].rotation.y -= dt * 1.5;
+        }
+        if (this.alphysGroup && this.currentAct === 'ACT1_LAB') {
+            this.alphysGroup.position.y = Math.abs(Math.sin(performance.now() * 0.004)) * 0.025;
+
+            // Interpolação suave para virar até o jogador ou voltar para o ângulo original
+            let diff = this.alphysTargetYaw - this.alphysGroup.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            this.alphysGroup.rotation.y += diff * Math.min(1, dt * 8);
+        }
+        if (this.lavaMesh && this.lavaMesh.material.map) {
+            this.lavaMesh.material.map.offset.x += dt * 0.04;
+            this.lavaMesh.material.map.offset.y += dt * 0.02;
+        }
+        if (this.coreLavaMesh && this.coreLavaMesh.material.map) {
+            this.coreLavaMesh.material.map.offset.x -= dt * 0.045;
+            this.coreLavaMesh.material.map.offset.y += dt * 0.025;
+        }
+
+        // 3. Estado de Queda no CORE (Ato 2 -> Ato 3)
+        if (this.currentAct === 'FALLING') {
+            this.fallTimer += dt;
+            this.fallVelocity += 24 * dt; // Aceleração gravitacional
+            this.player.pos.y -= this.fallVelocity * dt;
+            this.player.pos.x += 1.2 * dt; // Impulso para dentro do poço
+            this.player.pitch = Math.max(-1.35, this.player.pitch - 1.1 * dt); // Olhando para baixo na queda
+            this.player.yaw += 1.8 * dt;
+
+            this.camera.position.copy(this.player.pos);
+            this.camera.rotation.y = this.player.yaw;
+            this.camera.rotation.x = this.player.pitch;
+
+            // Após 2.1 segundos de queda, corte seco para o preto e despertar na Sala em "T"
+            if (this.fallTimer >= 2.1) {
+                const blackout = document.getElementById('blackout-screen');
+                blackout.style.display = 'flex';
+                this.currentAct = 'TRANSITION_TROOM';
+
+                // Silêncio absoluto por 2.6 segundos antes de acordar na Sala em T
+                setTimeout(() => {
+                    blackout.style.display = 'none';
+                    this.buildAct3TRoom();
+                }, 2600);
+            }
+            return;
+        }
+
+        if (this.currentAct === 'TRANSITION_TROOM' || this.currentAct === 'ENDING') {
+            return;
+        }
+
+        // 4. Movimentação do Jogador (WASD) quando não está em diálogo nem na sala da criança
+        let isMoving = false;
+        if (!this.isDialogueOpen && this.currentAct !== 'ACT3_TROOM') {
+            const forward = new THREE.Vector3(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
+            const right = new THREE.Vector3(Math.cos(this.player.yaw), 0, -Math.sin(this.player.yaw));
+            const moveDir = new THREE.Vector3(0, 0, 0);
+
+            if (this.keys['KeyW'] || this.keys['ArrowUp'] || this.keys['w'] || this.keys['W']) moveDir.add(forward);
+            if (this.keys['KeyS'] || this.keys['ArrowDown'] || this.keys['s'] || this.keys['S']) moveDir.sub(forward);
+            if (this.keys['KeyD'] || this.keys['ArrowRight'] || this.keys['d'] || this.keys['D']) moveDir.add(right);
+            if (this.keys['KeyA'] || this.keys['ArrowLeft'] || this.keys['a'] || this.keys['A']) moveDir.sub(right);
+
+            if (moveDir.lengthSq() > 0) {
+                moveDir.normalize();
+                const speed = this.currentAct === 'ACT3_TROOM' ? 2.5 : this.player.speed;
+                const nextX = this.player.pos.x + moveDir.x * speed * dt;
+                const nextZ = this.player.pos.z + moveDir.z * speed * dt;
+
+                if (this.canMoveTo(nextX, this.player.pos.z)) {
+                    this.player.pos.x = nextX;
+                    isMoving = true;
+                }
+                if (this.canMoveTo(this.player.pos.x, nextZ)) {
+                    this.player.pos.z = nextZ;
+                    isMoving = true;
+                }
+            }
+        }
+
+        // Som de passos e balanço suave da câmera
+        if (isMoving) {
+            this.player.bobTimer += dt * 10;
+            this.player.stepTimer += dt;
+            const stepInterval = this.currentAct === 'ACT3_TROOM' ? 0.58 : 0.44;
+            if (this.player.stepTimer >= stepInterval) {
+                this.player.stepTimer = 0;
+                let surface = 'LAB';
+                if (this.currentAct === 'ACT3_TROOM') surface = 'VOID';
+                else if (this.player.pos.x > 7.8) surface = 'METAL';
+                this.audio.playFootstep(surface);
+            }
+        } else {
+            this.player.bobTimer = 0;
+        }
+
+        // Transições dinâmicas de atmosfera entre Laboratório -> Hotland -> CORE
+        if (this.currentAct !== 'ACT3_TROOM') {
+            if (this.player.pos.x < 8) {
+                // Dentro do Laboratório
+                this.currentAct = 'ACT1_LAB';
+                document.getElementById('act-hud').textContent = 'ATO I - LABORATÓRIO DE HOTLAND';
+                this.ambientLight.intensity = 0.95;
+                this.corePointLight.intensity = 0;
+                this.audio.setAmbientLevel(0.0, 1.0);
+            } else if (this.player.pos.x >= 8 && this.player.pos.x < 34) {
+                // Passarela de Hotland
+                this.currentAct = 'ACT1_HOTLAND';
+                document.getElementById('act-hud').textContent = 'ATO I - PASSARELA DE HOTLAND';
+                this.ambientLight.intensity = 0.72;
+                this.corePointLight.intensity = 0.8;
+                this.audio.setAmbientLevel(0.08, 0.9);
+            } else if (this.player.pos.x >= 34) {
+                // Interior do CORE
+                this.currentAct = 'ACT2_CORE';
+                document.getElementById('act-hud').textContent = 'ATO II - INTERIOR DO CORE';
+                this.ambientLight.intensity = 0.48;
+                this.corePointLight.intensity = 2.4;
+
+                // Tensão sonora crescente conforme se aproxima do poço do reator
+                const tension = Math.min(1, (this.player.pos.x - 34) / 22);
+                this.audio.setAmbientLevel(0.14 + tension * 0.16, 1.0 + tension * 0.35);
+
+                // Se pisar na grade instável na beirada do poço (X >= 56.2), a estrutura cede automaticamente!
+                if (this.player.pos.x >= 56.2) {
+                    this.triggerCoreAccident();
+                    return;
+                }
+            }
+        }
+
+        // 5. Lógica do Ato 3 (Sala em "T" e aproximação de Frisk)
+        if (this.currentAct === 'ACT3_TROOM' && this.friskGroup && this.friskApproachStarted) {
+            // Frisk caminha lentamente pela haste do T em direção a W.D. Gaster
+            const targetPos = new THREE.Vector3(this.player.pos.x, 0, this.player.pos.z);
+            const currentFriskPos = this.friskGroup.position;
+
+            // Primeiro sobe pela haste vertical (Z até 1.0) e depois vai direto ao jogador
+            let waypoint = targetPos;
+            if (currentFriskPos.z > 1.0 && Math.abs(this.player.pos.x) > 1.2) {
+                waypoint = new THREE.Vector3(0, 0, 0.8);
+            }
+
+            const dirToPlayer = new THREE.Vector3().subVectors(waypoint, currentFriskPos);
+            dirToPlayer.y = 0;
+            const distToWay = dirToPlayer.length();
+
+            if (distToWay > 0.05) {
+                dirToPlayer.normalize();
+                const friskSpeed = 1.18;
+                currentFriskPos.addScaledVector(dirToPlayer, friskSpeed * dt);
+
+                // Orienta o modelo 3D de Frisk na direção do movimento
+                this.friskGroup.rotation.y = Math.atan2(dirToPlayer.x, dirToPlayer.z);
+
+                // Animação suave de caminhada nas pernas e braços 3D
+                const walkCycle = Math.sin(performance.now() * 0.011);
+                if (this.friskLeftLeg && this.friskRightLeg) {
+                    this.friskLeftLeg.rotation.x = walkCycle * 0.45;
+                    this.friskRightLeg.rotation.x = -walkCycle * 0.45;
+                }
+                if (this.friskLeftArm && this.friskRightArm) {
+                    this.friskLeftArm.rotation.x = -walkCycle * 0.35;
+                    this.friskRightArm.rotation.x = walkCycle * 0.35;
+                }
+                currentFriskPos.y = Math.abs(walkCycle) * 0.03;
+            } else {
+                if (this.friskLeftLeg) this.friskLeftLeg.rotation.x = 0;
+                if (this.friskRightLeg) this.friskRightLeg.rotation.x = 0;
+                if (this.friskLeftArm) this.friskLeftArm.rotation.x = 0;
+                if (this.friskRightArm) this.friskRightArm.rotation.x = 0;
+                currentFriskPos.y = 0;
+            }
+
+            // Verifica distância real até o jogador para disparar o encerramento imediato
+            const dx = this.player.pos.x - currentFriskPos.x;
+            const dz = this.player.pos.z - currentFriskPos.z;
+            const realDist = Math.hypot(dx, dz);
+
+            if (realDist <= 1.25) {
+                this.triggerFinalEnding();
+                return;
+            }
+        }
+
+        // 6. Verifica proximidade com objetos interativos (Alphys ou Reator do CORE)
+        let activePrompt = null;
+        this.currentInteractable = null;
+
+        if (!this.isDialogueOpen && !this.isCameraFeedOpen) {
+            const camPos = new THREE.Vector3();
+            const camDir = new THREE.Vector3();
+            this.camera.getWorldPosition(camPos);
+            this.camera.getWorldDirection(camDir);
+
+            for (const item of this.interactables) {
+                const dist = this.player.pos.distanceTo(item.pos);
+                if (dist <= item.radius) {
+                    // Se o item exigir mira direta do cursor (porta oeste ou placa do banheiro)
+                    if (item.aimTarget) {
+                        const toTarget = new THREE.Vector3().subVectors(item.aimTarget, camPos);
+                        const projDist = toTarget.dot(camDir);
+                        if (projDist <= 0) continue;
+                        const closestPoint = camPos.clone().addScaledVector(camDir, projDist);
+                        const aimError = closestPoint.distanceTo(item.aimTarget);
+                        if (aimError > (item.aimRadius || 0.65)) continue;
+                    }
+
+                    activePrompt = item.prompt;
+                    this.currentInteractable = item;
+                    break;
+                }
+            }
+        }
+
+        const promptEl = document.getElementById('interact-prompt');
+        const crosshairEl = document.getElementById('crosshair');
+        if (activePrompt) {
+            promptEl.textContent = activePrompt;
+            promptEl.style.display = 'block';
+            crosshairEl.classList.add('active');
+        } else {
+            promptEl.style.display = 'none';
+            crosshairEl.classList.remove('active');
+        }
+
+        // Atualiza posição e rotação da câmera
+        const bobOffset = isMoving ? Math.sin(this.player.bobTimer) * 0.045 : 0;
+        this.camera.position.set(
+            this.player.pos.x,
+            this.player.pos.y + bobOffset,
+            this.player.pos.z
+        );
+        this.camera.rotation.y = this.player.yaw;
+        this.camera.rotation.x = this.player.pitch;
+    }
+
+    loop(now) {
+        const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+        this.lastTime = now;
+
+        this.update(dt);
+        this.renderer.render(this.scene, this.camera);
+
+        requestAnimationFrame(this.loop);
+    }
+
+    bindEvents() {
+        const startBtn = document.getElementById('start-btn');
+        const startOverlay = document.getElementById('start-overlay');
+
+        const enterGame = () => {
+            this.audio.init();
+            this.isGameStarted = true;
+            startOverlay.style.display = 'none';
+
+            // Solicita Pointer Lock para controle suave de câmera em primeira pessoa
+            if (this.canvas.requestPointerLock) {
+                this.canvas.requestPointerLock();
+            }
+        };
+
+        startBtn.addEventListener('click', enterGame);
+
+        // Clique no canvas retrava o mouse se o jogador saiu com ESC
+        this.canvas.addEventListener('click', () => {
+            if (!this.isGameStarted) return;
+            if (this.isCameraFeedOpen) {
+                this.closeMegaComputerCamera();
+                return;
+            }
+            if (this.isDialogueOpen) {
+                this.advanceDialogue();
+                return;
+            }
+            if (document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
+                this.canvas.requestPointerLock();
+            }
+        });
+
+        document.getElementById('camera-feed-overlay').addEventListener('click', () => {
+            this.closeMegaComputerCamera();
+        });
+
+        // Movimento do Mouse (Pointer Lock)
+        document.addEventListener('mousemove', (e) => {
+            if (!this.isGameStarted || this.isDialogueOpen || this.isCameraFeedOpen) return;
+            if (document.pointerLockElement === this.canvas) {
+                const sensitivity = 0.0024;
+                this.player.yaw -= e.movementX * sensitivity;
+                this.player.pitch -= e.movementY * sensitivity;
+                this.player.pitch = Math.max(-Math.PI / 2.4, Math.min(Math.PI / 2.4, this.player.pitch));
+            }
+        });
+
+        // Controles de Teclado (WASD + E/Enter/Espaço)
+        document.addEventListener('keydown', (e) => {
+            this.keys[e.code] = true;
+            if (e.key) this.keys[e.key] = true;
+
+            if (!this.isGameStarted) return;
+
+            if (e.code === 'Escape' && this.isCameraFeedOpen) {
+                this.closeMegaComputerCamera();
+                return;
+            }
+
+            if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space' || e.key === 'e' || e.key === 'E') {
+                if (this.isCameraFeedOpen) {
+                    this.closeMegaComputerCamera();
+                } else if (this.isDialogueOpen) {
+                    this.advanceDialogue();
+                } else if (this.currentInteractable) {
+                    this.currentInteractable.onInteract();
+                }
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            this.keys[e.code] = false;
+            if (e.key) this.keys[e.key] = false;
+        });
+
+        window.addEventListener('blur', () => {
+            this.keys = {};
+        });
+
+        document.addEventListener('keyup', (e) => {
+            this.keys[e.code] = false;
+        });
+
+        // Suporte Touch para dispositivos móveis (arrastar para olhar + botões virtuais)
+        let lastTouchX = null;
+        let lastTouchY = null;
+        this.canvas.addEventListener('touchstart', (e) => {
+            if (this.isCameraFeedOpen) {
+                this.closeMegaComputerCamera();
+                return;
+            }
+            if (this.isDialogueOpen) {
+                this.advanceDialogue();
+                return;
+            }
+            if (e.touches.length > 0) {
+                lastTouchX = e.touches[0].clientX;
+                lastTouchY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        this.canvas.addEventListener('touchmove', (e) => {
+            if (!this.isGameStarted || this.isDialogueOpen || this.isCameraFeedOpen || lastTouchX === null) return;
+            const touch = e.touches[0];
+            const dx = touch.clientX - lastTouchX;
+            const dy = touch.clientY - lastTouchY;
+            lastTouchX = touch.clientX;
+            lastTouchY = touch.clientY;
+
+            this.player.yaw -= dx * 0.005;
+            this.player.pitch -= dy * 0.005;
+            this.player.pitch = Math.max(-Math.PI / 2.4, Math.min(Math.PI / 2.4, this.player.pitch));
+        }, { passive: true });
+
+        document.querySelectorAll('.touch-btn[data-key]').forEach(btn => {
+            const code = btn.getAttribute('data-key');
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); this.keys[code] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); this.keys[code] = false; });
+        });
+
+        document.getElementById('touch-interact').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (this.isCameraFeedOpen) this.closeMegaComputerCamera();
+            else if (this.isDialogueOpen) this.advanceDialogue();
+            else if (this.currentInteractable) this.currentInteractable.onInteract();
+        });
+
+        // Botão de reiniciar memória no final
+        document.getElementById('restart-btn').addEventListener('click', () => {
+            window.location.reload();
+        });
+    }
+}
+
+// Inicializa o jogo após o carregamento completo da janela
+window.onload = () => {
+    window.gasterGame = new GasterCoreGame();
+};
+</script>
+</body>
+</html>
