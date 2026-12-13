@@ -2377,8 +2377,8 @@ class GasterCoreGame {
         // Área caminhável ao redor da mesa
         this.walkableZones.push({ minX: -3.5, maxX: 3.5, minZ: -3.5, maxZ: 3.5 });
 
-        // Luz de holofote branca acima do telefone
-        const yellowSpotlight = new THREE.SpotLight(0xffffff, 3.2, 12, Math.PI / 6, 0.55, 1.2);
+        // Luz de holofote amarela acima do telefone
+        const yellowSpotlight = new THREE.SpotLight(0xffd84d, 3.2, 12, Math.PI / 6, 0.55, 1.2);
         yellowSpotlight.position.set(0, 4.2, 0);
         yellowSpotlight.target.position.set(0, 0.85, 0);
         this.scene.add(yellowSpotlight, yellowSpotlight.target);
@@ -2386,7 +2386,7 @@ class GasterCoreGame {
         const spotlightCone = new THREE.Mesh(
             new THREE.ConeGeometry(1.15, 3.4, 24, 1, true),
             new THREE.MeshBasicMaterial({
-                color: 0xffffff,
+                color: 0xffd84d,
                 transparent: true,
                 opacity: 0.16,
                 side: THREE.DoubleSide,
@@ -2423,19 +2423,19 @@ class GasterCoreGame {
         // Colisão ao redor da mesa redonda
         this.solidObstacles.push({ minX: -0.95, maxX: 0.95, minZ: -0.95, maxZ: 0.95 });
 
-        // Telefone branco sobre a mesa redonda sob o holofote amarelo
+        // Telefone vermelho sobre a mesa redonda sob o holofote amarelo
         const phoneGroup = new THREE.Group();
         phoneGroup.position.set(0, 0.82, 0);
 
-        const whiteBodyMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        const whiteShadeMat = new THREE.MeshBasicMaterial({ color: 0xd8dee6 });
+        const redBodyMat = new THREE.MeshBasicMaterial({ color: 0xd91c24 });
+        const redShadeMat = new THREE.MeshBasicMaterial({ color: 0x991117 });
         const dialMat = new THREE.MeshBasicMaterial({ color: 0x1a1414 });
 
         // Base do telefone
-        const phoneBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.36), whiteBodyMat);
+        const phoneBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.36), redBodyMat);
         phoneBase.position.set(0, 0.04, 0);
 
-        const phoneSlope = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.26), whiteShadeMat);
+        const phoneSlope = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.26), redShadeMat);
         phoneSlope.position.set(0, 0.09, -0.02);
         phoneSlope.rotation.x = -0.22;
 
@@ -2445,17 +2445,17 @@ class GasterCoreGame {
         dialDisc.rotation.x = -0.22;
 
         // Monofone / fone apoiado no topo
-        const handsetBar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.055, 0.085), whiteBodyMat);
+        const handsetBar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.055, 0.085), redBodyMat);
         handsetBar.position.set(0, 0.145, -0.02);
 
-        const handsetLeft = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.08, 0.11), whiteBodyMat);
+        const handsetLeft = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.08, 0.11), redBodyMat);
         handsetLeft.position.set(-0.16, 0.135, -0.02);
 
-        const handsetRight = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.08, 0.11), whiteBodyMat);
+        const handsetRight = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.08, 0.11), redBodyMat);
         handsetRight.position.set(0.16, 0.135, -0.02);
 
         // Fio espiralado lateral discreto
-        const cordMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), whiteShadeMat);
+        const cordMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), redShadeMat);
         cordMesh.position.set(-0.19, 0.03, 0.14);
 
         phoneGroup.add(phoneBase, phoneSlope, dialDisc, handsetBar, handsetLeft, handsetRight, cordMesh);
